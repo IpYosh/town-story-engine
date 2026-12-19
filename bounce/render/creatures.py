@@ -16,7 +16,7 @@ import math
 
 import proplib
 
-STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper")
+STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper", "mouse", "cat")
 
 
 def _eyes(k, x0, y, z, r=0.32, angry=False):
@@ -125,6 +125,37 @@ def queen(k):
     _wings(k, 0.6, -0.2, 2.6, 3.2, 1.8, color="#e9d5ff", emit=0.4, tilt=25)
 
 
+def pet(k, cat, coat):
+    """Original block pets, facing local +Y. Paw names drive the running cycle."""
+    coat = coat or ("#ed8c39" if cat else "#8594b2")
+    pink, cream, ink = "#fa93a4", "#fff1d9", "#211d32"
+    k.box((.86, 1.42, .8), (0, 0, .83), coat, bevel=.18)
+    k.box((1.08, .89, .93), (0, .69, 1.21), coat, bevel=.16)
+    for s in (-1, 1):
+        if cat:
+            k.box((.32, .32, .45), (.34*s, .62, 1.72), coat, rot=(0, -s*10, 0), bevel=.07)
+            k.box((.18, .04, .24), (.34*s, .79, 1.76), pink, bevel=.025)
+            for j in range(2):
+                k.box((.03, .15, .46), (.43*s, -.43+j*.33, .95), "#a64b26", bevel=.02)
+        else:
+            k.cyl(.43, .19, (.45*s, .50, 1.68), coat, rot=(90, 0, 0))
+            k.cyl(.30, .05, (.45*s, .60, 1.68), pink, rot=(90, 0, 0))
+        k.sphere(.108, (.28*s, 1.13, 1.32), ink)
+        k.sphere(.032, (.28*s-.025, 1.226, 1.36), "#ffffff")
+        k.box((.23, .19, .18), (.10*s, 1.17, 1.08), cream, bevel=.07)
+        for sy in (-1, 1):
+            paw = k.box((.27, .38, .54), (.26*s, .46*sy, .27), cream, bevel=.09)
+            paw.name = "pet_paw"
+            paw["stride"] = s*sy
+    k.sphere(.085, (0, 1.29, 1.17), pink)
+    if cat:
+        k.box((.2, .23, 1.15), (0, -.78, 1.12), coat, rot=(17, 0, 0), bevel=.08)
+        k.box((.22, .23, .31), (0, -.95, 1.69), cream, bevel=.08)
+        k.box((.87, .15, .15), (0, .40, .87), "#008b9a")
+    else:
+        k.box((.095, 1.32, .095), (0, -1.16, .34), pink, rot=(17, 0, 0))
+
+
 def dog(k, coat="#c58a50"):
     k.box((1.3, 2.6, 1.2), (0, 0, 1.55), coat, bevel=0.3)                                  # body
     k.box((1.15, 1.1, 1.05), (0, 1.55, 2.35), coat, bevel=0.3)                             # head
@@ -207,6 +238,8 @@ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0):
         cootie(k)
     elif style == "queen":
         queen(k)
+    elif style in ("mouse", "cat"):
+        pet(k, style == "cat", arg)
     elif style == "dog":
         dog(k)
     elif style == "gatekeeper":                      # "gatekeeper", "gatekeeper:reach", "gatekeeper:wide:red"
@@ -216,6 +249,10 @@ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0):
         raise ValueError("unknown creature style %r" % style_spec)
     k.root.location = loc
     k.root.rotation_euler = (0, 0, math.radians(yaw))
+    if style == "mouse":
+        for child in k.root.children:
+            child.location *= .47
+            child.scale *= .47
     k.root.scale = (scale, scale, scale)
     return k.root
 

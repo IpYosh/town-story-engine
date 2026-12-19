@@ -311,7 +311,7 @@ class Actor:
             return arr[i] * (1 - k) + arr[i + 1] * k
         return self.ch[c].sample(t - self.lag.get(c.split(".")[0], 0.0))
 
-    def sample(self, t):
+    def sample(self, t, *, gaze=True):
         out = {}
         for c in ALL:
             out[c] = self._raw(c, t)
@@ -320,14 +320,16 @@ class Actor:
             out["lleg.swing"] += k
             out["rleg.swing"] += k
         for fn in self.layers:
+            if not gaze and getattr(fn, "is_gaze", False):
+                continue
             for c, v in (fn(self, t) or {}).items():
                 for cc, vv in _expand({c: v}).items():
                     out[cc] = out.get(cc, 0.0) + vv
         return out
 
-    def world(self, t):
+    def world(self, t, *, gaze=True):
         """Final posed state at t (springs + layers + pivot + ground contact): loc, yaw (rad), joint eulers."""
-        p = self.sample(t)
+        p = self.sample(t, gaze=gaze)
         eul = joint_eulers(p)
         x, y = p["root.x"], p["root.y"]
         pv = p.get("root.pivot", 0.0)
@@ -346,10 +348,10 @@ class Actor:
             z = z - g * lowest_point(eul)
         return dict(loc=(x, y, z), yaw=math.radians(p["root.yaw"]), eul=eul, pose=p)
 
-    def bounds(self, t, hair=0.6):
+    def bounds(self, t, hair=0.6, *, gaze=True):
         """World-space box of the posed body at t: dict(min=(x,y,z), max=(x,y,z), head=(x,y,z) head centre,
         top=z of the head top incl. a hair/hat allowance). For camera framing of sitting/lying/jumping bodies."""
-        w = self.world(t)
+        w = self.world(t, gaze=gaze)
         pts, head = body_points(w["eul"])
         yw = w["yaw"]
         c, s_ = math.cos(yw), math.sin(yw)
@@ -644,8 +646,12 @@ class Scene:
         frames = []
         for i in range(n):
             t = i / fps
-            fr = dict(t=round(t, 5), actors={}, cam=self.camera_at(t).sample(t),
+            active_camera = self.camera_at(t)
+            fr = dict(t=round(t, 5), actors={}, cam=active_camera.sample(t),
                       cut=sum(1 for tt, _c in self.cuts if tt <= t + 1e-9))
+            tracked = (getattr(active_camera, "info", None) or {}).get("tracked")
+            if tracked and "creature_id" in tracked:
+                fr["tracked_creature"] = tracked["creature_id"]
             for a in self.actors:
                 w = a.world(t)
                 x, y, z = w["loc"]
@@ -654,6 +660,8 @@ class Scene:
                     loc=(x, y, z), yaw=w["yaw"],
                     joints={k: [round(x, 5) for x in v] for k, v in eul.items()},
                     face=a.face_at(t), vis=a.visible_at(t))
+                if any(begin <= t < end for begin, end in getattr(a, "bare_head", ())):
+                    fr["actors"][a.name]["bare_head"] = True
                 if getattr(a, "girth_keys", None):                    # belly size 0..1 (plan_story sink/girth)
                     g = 0.0
                     for (t0, val, dur) in sorted(a.girth_keys):

@@ -1,0 +1,19 @@
+{
+  "name": "ollie",
+  "role": "Bell Park student",
+  "height": 0.95,
+  "body_colors": {
+    "head": "#A0704B",
+    "torso": "#A0704B",
+    "left_arm": "#A0704B",
+    "right_arm": "#A0704B",
+    "left_leg": "#A0704B",
+    "right_leg": "#A0704B"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    139952763739095
+  ],
+  "shirt": "assets/generated/bell_park/ollie.png",
+  "pants": 4158128641
+}

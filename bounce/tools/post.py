@@ -16,6 +16,7 @@ import glob
 import math
 import os
 import subprocess
+import threading
 
 import cv2
 import numpy as np
@@ -39,12 +40,16 @@ STYLES = {
     "big": dict(fonts=TITLE_FONTS, cap=30.0 / 540, base=0.64, pitch=56 / 960, stroke=4 / 540, track=-0.02,
                 wrap=0.85, color=(255, 255, 255)),
 }
-# "word": one spoken word at a time, lowercase, rounded heavy (user reference "nobody", 2026-11-18):
+# "word": one spoken word at a time, proper case, rounded heavy (user reference "nobody", 2026-11-18):
 # Fredoka Bold, white, thick black stroke, soft drop shadow, pops in.
+# Baseline 0.61 sat mid-body and covered faces/falls: moved to the lower-third safe zone
+# (0.78 of height, clear of the Shorts UI) per Gemini QA 2026-12-13.
+# Cap height (Phase 7 QA): 34/540 measured 3.54% of height at 540x960 — below the 4-5%
+# series band. 40/540 = 4.17% (also 4.17% at 1080x1920: width-relative, same %).
 WORD_FONTS = [(os.path.join(ROOT, "assets", "fonts", "Fredoka-var.ttf"), (700, 100))] + TITLE_FONTS
-STYLES["word"] = dict(fonts=WORD_FONTS, cap=34.0 / 540, base=0.61, pitch=56 / 960, stroke=5.0 / 540, track=0.0,
+STYLES["word"] = dict(fonts=WORD_FONTS, cap=40.0 / 540, base=0.78, pitch=56 / 960, stroke=5.0 / 540, track=0.0,
                       wrap=0.9, color=(255, 255, 255), pop=True)
-_font_cache = {}
+_fonts = threading.local()  # FreeType font instances belong to one caption worker.
 
 
 def _setvar(f, var):
@@ -57,8 +62,10 @@ def _setvar(f, var):
 def _font(style, cap_px):
     """Font whose capital H is cap_px tall."""
     key = (style, cap_px)
-    if key in _font_cache:
-        return _font_cache[key]
+    if not hasattr(_fonts, "cache"):
+        _fonts.cache = {}
+    if key in _fonts.cache:
+        return _fonts.cache[key]
     for path, var in STYLES[style]["fonts"]:
         if not os.path.exists(path):
             continue
@@ -69,7 +76,7 @@ def _font(style, cap_px):
             size = max(6, int(round(100 * cap_px / (b[3] - b[1]))))
             f = ImageFont.truetype(path, size)
             _setvar(f, var)
-            _font_cache[key] = f
+            _fonts.cache[key] = f
             return f
         except Exception:
             continue
@@ -127,7 +134,15 @@ def _render(img, items, color, shadow=True):
             for ch, cx in zip(ln, xs):
                 d.text((x + cx + sw * 0.5, y + sw * 1.2), ch, font=font, anchor="ls", fill=(0, 0, 0, 110),
                        stroke_width=sw, stroke_fill=(0, 0, 0, 110))
-        img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(max(1.0, sw * 1.1))))
+        # Blur only the caption and a generous transparent border. Keep text
+        # coordinates on the original canvas so subpixel placement stays exact.
+        box = sh.getbbox()
+        if box:
+            radius = max(1.0, sw * 1.1)
+            pad = int(4 * radius) + 8
+            x0, y0, x1, y1 = box
+            area = max(0, x0-pad), max(0, y0-pad), min(W, x1+pad), min(H, y1+pad)
+            img.alpha_composite(sh.crop(area).filter(ImageFilter.GaussianBlur(radius)), area[:2])
     d = ImageDraw.Draw(img)
     for pass_ in ("stroke", "fill"):           # all strokes first so neighbouring letters' strokes never cover fills
         for ln, x, y, font, track, sw in items:
@@ -198,6 +213,17 @@ def captions(fdir, data):
         if live:
             _draw_caps(img, live, t, fps)
         img.convert("RGB").save(f)
+
+
+def word_overlay(path, bgr, caps, fps):
+    """Add story captions to an in-memory graded frame before its only PNG write."""
+    t = (int(os.path.basename(path)[:-4]) - 1) / fps
+    live = [c for c in caps if c[0] <= t + 1e-6 < c[1]]
+    if not live:
+        return bgr
+    img = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGBA))
+    _draw_caps(img, live, t, fps)
+    return cv2.cvtColor(np.asarray(img), cv2.COLOR_RGBA2BGR)
 
 
 def sheet(fdir, out, fps, per=None, cols=6, w=180):

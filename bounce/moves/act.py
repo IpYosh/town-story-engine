@@ -417,6 +417,7 @@ def nod(a, t, deg=None, quick=False, scene=None):
 def look(a, t, turn=0.0, nod=0.0, tilt=None, dur=3 * F, body=0.25, scene=None):
     """Look: the head turns/nods to the target in `dur` (default 3 fr, head spring -> ~15 % overshoot, still ~5
     fr later), the torso twists `body` x the turn 1 fr later. Returns t + dur."""
+    nod = max(-10.0, min(45.0, nod))  # chin clamp: downward pitch max -10 deg up / +45 down, no collar clip
     pose_ = {"head.turn": turn, "head.nod": nod}
     if tilt is not None:
         pose_["head.tilt"] = tilt
@@ -504,7 +505,7 @@ def loop(a, t0, t1, kind="scrub", scene=None):
         _wave_layer(a, t0 + 2 * F, t1, segs, ch, bounce=0.1, ramp_fr=1.0)
         return t1
     if kind == "tantrum":
-        pose(a, t0, {"arms.raise": (-60, -60), "arms.swing": (170, 170), "arms.twist": (0, 0), "head.nod": -12},
+        pose(a, t0, {"arms.raise": (-60, -60), "arms.swing": (170, 170), "arms.twist": (0, 0), "head.nod": -10},
              dip=False)
         half = P["tantrum_period_fr"] * F / 2
         tt, i = t0 + F, 0

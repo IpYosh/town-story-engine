@@ -1,13 +1,36 @@
-# your private stuff
-keys.env
+# Local settings and credentials
+.env
+.env.*
+*.env
+!keys.example.env
 settings.json
-# made while rendering
+*.pem
+*.key
+.qwen-tts.lock
+
+# Python and editors
 __pycache__/
-bounce/clips/*/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Personal projects and generated media
+bounce/clips/*
 !bounce/clips/.keep
 bounce/out/
-cast_lineup.png
+my-notes/
+scripts/
+voice_lab/
+assets/voices/
+*.mp4
+*.blend*
+*.zip
 *.log
-
-# your own recording notes
+*.onnx
+*_out.txt
 FILMING_NOTES.md

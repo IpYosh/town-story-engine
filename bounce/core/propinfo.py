@@ -12,6 +12,7 @@ Use in plan.json:
 # body (grip computed by grip()). Optional per-item "grip" (x, y, z in arm space) / "hold_rot" overrides.
 PROPS = {
     # hand props
+    "clippers":     dict(size=(0.62, 0.5, 1.45), hand=True, grip=(0, -.24, -1.08)),
     "controller":   dict(size=(1.4, 0.8, 0.45), hand=True),
     "mug":          dict(size=(0.9, 0.7, 0.9), hand=True),
     "knife":        dict(size=(0.25, 2.0, 0.12), hand=True),
@@ -51,6 +52,7 @@ PROPS = {
     "microphone":   dict(size=(1.2, 1.2, 4.9)),
     "soccer_ball":  dict(size=(1.3, 1.3, 1.3)),
     "cereal_bowl":  dict(size=(1.6, 1.6, 0.7)),
+    "hat":          dict(size=(1.7, 1.7, 0.65)),
     "wedding_arch": dict(size=(8.0, 1.0, 7.8)),
     "rocking_chair": dict(size=(2.2, 2.8, 4.0)),
     "shelf_photo":  dict(size=(3.0, 0.9, 1.4)),

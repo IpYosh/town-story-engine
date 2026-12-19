@@ -106,7 +106,15 @@ def main():
                          samples=min(args.samples, 32), engine="eevee"))
         return
     names = args.only.split(",") if args.only else list(CHARS)
-    st, order = bake({n: CHARS[n] for n in names})
+    _specs = {}
+    for n in names:
+        if n in CHARS:
+            _specs[n] = CHARS[n]
+        elif os.path.exists(os.path.join(ROOT, "assets", "avatars_classic", n, "avatar.json")):
+            _specs[n] = dict(avatar=n, face="neutral", pose="rest", yaw=0)  # any roster avatar (Phase 5 QA)
+        else:
+            print("unknown char/avatar %r (not in CHARS, no built avatar)" % n); sys.exit(2)
+    st, order = bake(_specs)
     run_blender(dict(mode="render", chars=st, joint_order=order, out=OUT, res=args.res, samples=args.samples,
                      engine=args.engine))
 

@@ -1176,6 +1176,8 @@ def precompute_shot_hides(frames, fps):
             if ("occ", gi, cut) not in SHOT_HIDE and occluder_blocks(g, cam["pos"], tg):
                 SHOT_HIDE[("occ", gi, cut)] = True
         for mi, m in enumerate(MOVERS):
+            if "tracked_creature" in fr and fr["tracked_creature"] == m.get("creature_id"):
+                continue
             if ("mov", mi, cut) not in SHOT_HIDE and mover_blocks(m, i / fps, cam["pos"], tg):
                 SHOT_HIDE[("mov", mi, cut)] = True
 
@@ -1283,6 +1285,20 @@ def prop(p, fps=24):
             if len(key) > 6:                  # 7th value: scale (creatures that grow / shrink)
                 r.scale = (key[6],) * 3
                 r.keyframe_insert("scale", frame=f)
+        if p.get("style", "").split(":")[0] in ("mouse", "cat") and p.get("path"):
+            paws = [(o, o.location.copy()) for o in _all_children(r) if "stride" in o]
+            stride = 0.
+            prev = None
+            for key in p["path"]:
+                step = math.hypot(key[1]-prev[1], key[2]-prev[2]) if prev else 0.
+                stride += step * 3.8 / max(.1, p.get("scale", 1.))
+                for paw, base in paws:
+                    phase = stride + (math.pi if paw["stride"] < 0 else 0.)
+                    amount = min(1., step*8) * paw.scale.z
+                    paw.location.y = base.y + .20 * math.sin(phase) * amount
+                    paw.location.z = base.z + .14 * max(0., math.cos(phase)) * amount
+                    paw.keyframe_insert("location", frame=round(key[0]*fps)+1)
+                prev = key
         wings = [o for o in _all_children(r) if o.name.startswith("bugwing")]
         if wings and p.get("path"):           # buzzing wings: flap on every frame of the path
             t_end = p["path"][-1][0]
@@ -1297,7 +1313,7 @@ def prop(p, fps=24):
             sc = p.get("scale", 1.0) * (p.get("size_mult", 1.0))
             MOVERS.append(dict(objs=_all_children(r), keys=[(k[0], k[1], k[2], k[4] if len(k) > 4 else z)
                                                              for k in p["path"]], half=(1.6 * sc, 1.6 * sc, 1.9 * sc),
-                               vis=p.get("vis")))
+                               vis=p.get("vis"), creature_id=p.get("creature_id")))
         if p.get("vis") and p.get("kind") != "turkey":   # timed visibility keys (turkeys: per-frame, see MOVERS)
             obs = _all_children(r)
             for o in obs:

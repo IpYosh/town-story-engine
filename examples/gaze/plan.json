@@ -1,0 +1,19 @@
+{
+  "cast": {"leo": "red", "mia": "mia"},
+  "beats": [{
+    "text": "Mia marched past without saying a word. Leo just stared at her.",
+    "set": "school_front",
+    "place": {"leo": [2, -1.5, 0], "mia": [-7, -3.5, -90]},
+    "life": [0, 0],
+    "do": [
+      {"who": "mia", "do": "walk", "to": [6, -3.5], "at": 0},
+      {"who": "leo", "do": "watch", "target": "actor:mia", "at": 0, "until": 3.6},
+      {"who": "leo", "do": "face", "face": "shock", "at": 3.0},
+      {"who": "leo", "do": "hop", "at": 3.6}
+    ],
+    "shots": [
+      {"at": 0, "on": "leo", "size": "medium", "height": "chest", "az": -18, "move": "push", "amount": 0.2},
+      {"at": 2.2, "on": "leo", "size": "close", "height": "chest", "az": 12, "move": "hold"}
+    ]
+  }]
+}

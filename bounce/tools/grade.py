@@ -42,7 +42,10 @@ def grade(rgb, p):
     x = np.clip(x, 0, 1) ** p.get("gamma", 1.0)          # gamma < 1 lifts the mids (brighter, no clipping)
     # 3. vibrance + saturation
     L = (x @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
-    mx, mn = x.max(2, keepdims=True), x.min(2, keepdims=True)
+    # Only three channels. Avoid a separate reduction for each pixel.
+    r, g, b = x[..., 0:1], x[..., 1:2], x[..., 2:3]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
     sat = (mx - mn) / (mx + 1e-4)
     green = np.clip((x[..., 1:2] - np.maximum(x[..., 0:1], x[..., 2:3])) * 4, 0, 1)
     k = p["sat"] * (1 + p["vibrance"] * 4 * sat * (1 - sat)) - p["green_damp"] * green
@@ -54,22 +57,27 @@ def grade(rgb, p):
     w = p["warm"] * (1 - sky) * np.clip(L[..., 0] * 2, 0, 1)
     x[..., 0] = r * (1 + w)
     x[..., 2] = b * (1 - w)
-    sh = p["shadow_cool"] * np.clip(1 - L[..., 0] * 3, 0, 1)
-    x[..., 2] += sh
+    if p["shadow_cool"]:
+        sh = p["shadow_cool"] * np.clip(1 - L[..., 0] * 3, 0, 1)
+        x[..., 2] += sh
     return np.clip(x, 0, 1)
 
 
 def _one(job):
-    src, dst, preset = job
+    src, dst, preset, overlay = job
     im = cv2.imread(src, cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32) / 255
     out = grade(im, PRESETS[preset])
-    cv2.imwrite(dst, (out[..., ::-1] * 255 + 0.5).astype(np.uint8))
+    bgr = (out[..., ::-1] * 255 + 0.5).astype(np.uint8)
+    if overlay is not None:
+        bgr = overlay(dst, bgr)
+    if not cv2.imwrite(dst, bgr):
+        raise OSError("Could not write " + str(dst))
 
 
-def grade_files(pairs, preset="vivid", jobs=None):
+def grade_files(pairs, preset="vivid", jobs=None, overlay=None):
     # threads, not processes: numpy/cv2 release the GIL, and this is safe to call from any script on Windows
     with ThreadPoolExecutor(jobs or max(1, (os.cpu_count() or 2) - 1)) as ex:
-        list(ex.map(_one, [(s, d, preset) for s, d in pairs]))
+        list(ex.map(_one, [(s, d, preset, overlay) for s, d in pairs]))
 
 
 if __name__ == "__main__":

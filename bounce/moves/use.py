@@ -47,7 +47,7 @@ def lie(a, t, x, y, z=0.0, yaw=0.0, dur=0.45, face=None):
     if face:
         a.face(t, face)
     a.move(t, dur, {"root.x": x, "root.y": y, "root.z": z, "root.yaw": yaw, "torso.pitch": -90.0,
-                    "torso.roll": 0.0, "torso.twist": 0.0, "head.nod": -12.0, "head.turn": 0.0, "head.tilt": 0.0,
+                    "torso.roll": 0.0, "torso.twist": 0.0, "head.nod": -10.0, "head.turn": 0.0, "head.tilt": 0.0,
                     "larm.swing": 0.0, "rarm.swing": 0.0, "larm.raise": 6.0, "rarm.raise": 6.0,
                     "lleg.swing": 0.0, "rleg.swing": 0.0, "lleg.raise": 2.0, "rleg.raise": 2.0}, ease="smooth")
     return t + dur
@@ -118,8 +118,14 @@ def give(giver, taker, t, item, hold_from=None, hold_to=None):
     gx, gy = giver.value("root.x", t), giver.value("root.y", t)
     tx, ty = taker.value("root.x", t), taker.value("root.y", t)
     face_g = math.degrees(math.atan2(-(tx - gx), (ty - gy)))
-    giver.move(t - 0.7, 0.25, {"root.yaw": face_g}, ease="smooth")          # turn to each other first
-    taker.move(t - 0.6, 0.25, {"root.yaw": face_g + 180.0}, ease="smooth")
+    # Cheat-turn toward each other, capped +-35 deg from spawn yaw (front-camera rule):
+    # a full face-to-face turn puts both backs/profiles to a frontal lens (BACK gate).
+    def _cheat(a, want):
+        spawn = getattr(a, "_spawn_yaw", a.value("root.yaw", t))
+        d = (want - spawn + 180.0) % 360.0 - 180.0
+        return spawn + max(-35.0, min(35.0, d))
+    giver.move(t - 0.7, 0.25, {"root.yaw": _cheat(giver, face_g)}, ease="smooth")
+    taker.move(t - 0.6, 0.25, {"root.yaw": _cheat(taker, face_g + 180.0)}, ease="smooth")
     reach = {"rarm.swing": 88.0, "rarm.raise": -6.0}
     giver.move(t - 0.4, 0.3, reach, ease="smooth")
     taker.move(t - 0.2, 0.25, reach, ease="smooth")

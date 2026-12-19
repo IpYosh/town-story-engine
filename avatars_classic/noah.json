@@ -1,0 +1,19 @@
+{
+  "name": "noah",
+  "role": "classmate",
+  "height": 1.0,
+  "body_colors": {
+    "head": "#A0704B",
+    "torso": "#A0704B",
+    "left_arm": "#A0704B",
+    "right_arm": "#A0704B",
+    "left_leg": "#A0704B",
+    "right_leg": "#A0704B"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    78195816190825
+  ],
+  "shirt": 6456894334,
+  "pants": 3890514537
+}

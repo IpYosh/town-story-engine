@@ -1,0 +1,19 @@
+{
+  "name": "ben_nine",
+  "role": "Ben, varsity jacket",
+  "height": 1.025,
+  "body_colors": {
+    "head": "#F5CDB0",
+    "torso": "#F5CDB0",
+    "left_arm": "#F5CDB0",
+    "right_arm": "#F5CDB0",
+    "left_leg": "#F5CDB0",
+    "right_leg": "#F5CDB0"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    63690008
+  ],
+  "shirt": "assets/generated/nine_varsity.png",
+  "pants": 4158128641
+}

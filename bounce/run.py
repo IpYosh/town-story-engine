@@ -17,6 +17,7 @@ import math
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 
 def _settings():
@@ -60,44 +61,74 @@ def main():
     ap.add_argument("--frames", default=None, help="a-b (1-based) render only these")
     ap.add_argument("--curves", action="store_true", help="plot channel curves only, no render")
     ap.add_argument("--sheet-only", action="store_true")
+    ap.add_argument("--segment", action="store_true", help="reuse completed frames, skip individual debug sheets and plots")
+    ap.add_argument("--shared-inputs", help=argparse.SUPPRESS)
+    ap.add_argument("--force-render", action="store_true", help="ignore saved frames")
     ap.add_argument("--quality", default=None, help="preview | final (renderer default: auto by resolution)")
     ap.add_argument("--look", default=None, help="look preset override: day | night | interior")
     args = ap.parse_args()
 
-    sc = load_scene(args.scene)
-    out = args.out or os.path.join(HERE, "out", sc.name)
+    if args.segment and (args.frames or args.curves):
+        ap.error("--segment needs a complete shot")
+    if args.scene.lower().endswith(".json"):
+        if not args.segment:
+            ap.error("use --segment for a baked JSON shot")
+        with open(args.scene, encoding="utf8") as stream:
+            data = json.load(stream)
+        name = Path(args.scene).stem
+    else:
+        sc = load_scene(args.scene)
+        name = sc.name
+        data = sc.bake(args.fps)
+    out = args.out or os.path.join(HERE, "out", name)
     os.makedirs(out, exist_ok=True)
-    data = sc.bake(args.fps)
     bake = os.path.join(out, "bake.json")
+    if Path(bake).resolve() == Path(args.scene).resolve():
+        ap.error("choose a separate output directory for the baked shot")
     anim.save(data, bake)
-    import plot_curves
-    plot_curves.plot(sc, os.path.join(out, "curves.png"), fps=30)
+    if not args.segment:
+        import plot_curves
+        plot_curves.plot(sc, os.path.join(out, "curves.png"), fps=30)
     print("baked", len(data["frames"]), "frames ->", bake)
     if args.curves:
         return
 
     fdir = os.path.join(out, "frames")
+    options = ["--res", args.res, "--samples", str(args.samples), "--blur", str(args.blur), "--dof", str(args.dof)]
+    if args.frames:
+        options += ["--frames", args.frames]
+    if args.quality:
+        options += ["--quality", args.quality]
+    if args.look:
+        options += ["--look", args.look]
+    exe = blender_exe()
+    manifest = Path(out) / "render-cache.json"
+    if args.segment:
+        import render_cache
+        shared = args.shared_inputs or render_cache.shared_inputs()
+        key = render_cache.shot_key(shared, bake, exe, options)
+        if not args.force_render and render_cache.matches(manifest, Path(fdir), key, len(data["frames"])):
+            print("reused frames, done ->", out)
+            return
+    manifest.unlink(missing_ok=True)
     if os.path.isdir(fdir) and not args.frames:
         for f in glob.glob(os.path.join(fdir, "*.png")):
             os.remove(f)
-    cmd = [blender_exe(), "-b", "--python", os.path.join(HERE, "render", "blender_render.py"), "--", bake, fdir,
-           "--res", args.res, "--samples", str(args.samples), "--blur", str(args.blur), "--dof", str(args.dof)]
-    if args.frames:
-        cmd += ["--frames", args.frames]
-    if args.quality:
-        cmd += ["--quality", args.quality]
-    if args.look:
-        cmd += ["--look", args.look]
+    cmd = [exe, "-b", "--python-exit-code", "1", "--python",
+           os.path.join(HERE, "render", "blender_render.py"), "--", bake, fdir] + options
     r = subprocess.run(cmd, capture_output=True, text=True)
-    if "RENDERED" not in r.stdout:
+    if r.returncode or "RENDERED" not in r.stdout:
         print(r.stdout[-4000:])
         print(r.stderr[-4000:])
         sys.exit("render failed")
     import post
     post.captions(fdir, data)
-    post.sheet(fdir, out, data["fps"])
-    if not args.sheet_only:
-        post.encode(fdir, os.path.join(out, "out.mp4"), data["fps"])
+    if args.segment:
+        render_cache.record(manifest, Path(fdir), key, len(data["frames"]))
+    else:
+        post.sheet(fdir, out, data["fps"])
+        if not args.sheet_only:
+            post.encode(fdir, os.path.join(out, "out.mp4"), data["fps"])
     print("done ->", out)
 
 

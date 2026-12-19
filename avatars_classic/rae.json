@@ -1,0 +1,19 @@
+{
+  "name": "rae",
+  "role": "Bell Park student",
+  "height": 0.95,
+  "body_colors": {
+    "head": "#AD7051",
+    "torso": "#AD7051",
+    "left_arm": "#AD7051",
+    "right_arm": "#AD7051",
+    "left_leg": "#AD7051",
+    "right_leg": "#AD7051"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    10154313766
+  ],
+  "shirt": "assets/generated/bell_park/rae.png",
+  "pants": 4158128641
+}

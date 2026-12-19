@@ -1,0 +1,28 @@
+{
+  "cast": {"leo": "red"},
+  "life": "auto",
+  "beats": [{
+    "text": "A mouse ran straight to me. So did the cat!",
+    "set": "school_front",
+    "place": {"leo": [3, -1.55, 4]},
+    "turkeys": [
+      {"id": "pip", "style": "mouse", "at": [-9, 1.3, -90],
+       "walk": [[0, 3, 1.3]], "speed": 7.25},
+      {"id": "peach", "style": "cat", "at": [-13, 1.1, -90],
+       "walk": [[1.5, -0.15, 1.1]], "speed": 6.3}
+    ],
+    "do": [
+      {"who": "leo", "do": "watch", "target": "creature:pip", "until": 2.63},
+      {"who": "leo", "do": "face", "face": "confused", "at": 1.7},
+      {"who": "leo", "do": "watch", "target": "creature:peach", "at": 2.63},
+      {"who": "leo", "do": "face", "face": "shock", "at": 2.68},
+      {"who": "leo", "do": "hop", "at": 3.6}
+    ],
+    "shots": [
+      {"track": "creature:pip", "az": -23, "distance": 4.5, "el": 7,
+       "reveal": {"at": 1.62, "until": 2.5, "who": "leo"}},
+      {"at": 2.87, "track": "creature:peach", "az": -41, "distance": 6.3},
+      {"at": 3.6, "on": {"x": 1.6, "y": 0}, "size": "wide", "move": "hold", "az": 5}
+    ]
+  }]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "paz",
+  "role": "Bell Park student",
+  "height": 0.97,
+  "body_colors": {
+    "head": "#EAB892",
+    "torso": "#EAB892",
+    "left_arm": "#EAB892",
+    "right_arm": "#EAB892",
+    "left_leg": "#EAB892",
+    "right_leg": "#EAB892"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    74692916709346,
+    114139072462798
+  ],
+  "shirt": "assets/generated/bell_park/paz.png",
+  "pants": 7718540287
+}

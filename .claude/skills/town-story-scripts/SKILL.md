@@ -103,6 +103,69 @@ For 30-60 s: one world example, no helper montage, reveal optional. Keep the hoo
 - End on the last word. No moral, no "follow for more".
 - Original characters and stories only. Never copy another creator's script, names or channel.
 
+### Multi-speaker dialogue turns (preferred output)
+
+Write the script as **dialogue turns**, not one narration string, whenever a character speaks
+(yells a name, whispers, argues, screams). Each turn gets its own voice + emotion styling in
+`make_video.py voice` (see `audio_tools/multivoice.py`) and exact per-line timing in `lines.json`.
+Narration remains `NARRATOR`; the protagonist speaking in first person is `LEO` (or their name).
+
+```json
+[
+  {"speaker": "NARRATOR", "emotion": "deadpan", "text": "In this town, when someone says your name, you fall over.", "trigger_fall": false},
+  {"speaker": "MOM", "emotion": "yelling", "text": "Leo!", "trigger_fall": true},
+  {"speaker": "NARRATOR", "emotion": "panicked", "text": "Crash! Face first onto the floor!", "trigger_fall": false}
+]
+```
+
+- `speaker`: uppercase role — `NARRATOR`, protagonist name, `MOM`, `DAD`, `MIA`, `TEACHER`,
+  `LUNCHLADY`, `PRINCIPAL`, `DOCTOR`, ... Must exist in `settings.json` → `voice.cast`
+  (add it there with an ElevenLabs `voice_id` + optional `speed`/`pitch` otherwise the
+  narrator voice is reused).
+- `emotion`: one of `deadpan, neutral, yelling, shout, scream, panicked, whisper, happy, joy,
+  angry, annoyed, worried, scared, surprised, shock, smug, confused, sad, tired, excited, calm`.
+  (`yelling/shout` = loud + fast + low stability; `whisper` = quiet + slow.)
+- `trigger_fall`: `true` ONLY on the exact shouted word/line that fires the rule
+  (e.g. a character yelling the protagonist's name). Whispered versions are `false` —
+  that's the loophole gag. Keep narration describing the fall as its own `false` turn.
+- Never change the spoken words when splitting: flattening all `text` fields in order must
+  reproduce the narration paragraph exactly (word count + punctuation included).
+- Save as `<clip>/script_multivoice.json`. `make_video.py voice` auto-detects it and writes
+  `vo.wav` + `timings.json` (same format as before, so staging/captions are unchanged)
+  plus `lines.json` with per-line `start/end/word_start/word_end`.
+- Cast defaults (ElevenLabs premade, in `settings.json`): NARRATOR=Adam pitched 1.3× at natural speed (pitch, not tempo),
+  LEO=Charlie pitched 1.35×, MOM=Jessica, DAD=Brian, MIA=Laura, TEACHER=Matilda,
+  LUNCHLADY=Sarah, PRINCIPAL=Daniel, DOCTOR=Eric. Edit per channel, not per video.
+  Extra voices: BELLA=Lily, NOAH=Will, COACH=Brian@0.9 pitch, TOMMY=Liam@1.5 pitch,
+  NANA=Alice, MSROSE=Bella. New avatars: bella, noah, ms_rose, coach_ray, tommy, nana
+  (`python make_video.py cast` for the full 39-character roster).
+
+### Permanent staging rules (validator-enforced — `python validate_episode.py <clip>`)
+
+These are no longer style tips; `make_video.py voice` refuses to render a plan that breaks them:
+
+1. **Every placed character ACTS in every beat** (a real verb: point/wave/shock/look/nod/get_up/
+   fall/hold/...). A beat where someone only changes face reads as frozen — staging must give
+   them an action at a word.
+2. **Reaction words need a staged crowd**: if a line says "stared / gasped / laughed", that beat
+   must include the reaction verb on other characters AND `life` walkers/groups ≥ 2. Never
+   narrate a reaction the picture doesn't show.
+3. **Spoken SFX must pair with a staged impact**: the narrator MAY say "Thud!" — but only in a
+   beat that stages the fall/impact at that word. Otherwise the word moves to the `sfx` array.
+4. **No duplicate consecutive beats** (same set + cast + actions = duplicate gag — rewrite or cut).
+5. **Sets must exist**: `school_front` IS the bus-stop/street set; there is **no classroom set**
+   (stage "in class" lines in `school_hall` or rewrite). Full catalogue: `assets_registry.json`.
+6. **POV lock**: first-person ("I/my/me") turns are `NARRATOR` or the protagonist only. Supporting
+   characters speak out-loud dialogue only. `trigger_fall` turns must have the fall staged at
+   that exact word in `plan.json`; whispered-name turns must have NO fall.
+7. **Cameras**: frontal / slight 3-4 only (az 0/±25). No orbit-to-back shots, no extreme close-ups
+   on falls, hook = follow shot on the mover. `check` (BACK/BLOCK/EDGE) is the gate.
+
+**Audio FX chain (automatic in `audio_tools/multivoice.py`):** NARRATOR gets the punchy Shorts
+chain (highpass 90 Hz + presence treble + gentle compression, pitch-only speedup); PRINCIPAL /
+PA lines get the 450–2800 Hz bandpass; `whisper` emotion gets −9 dB + highpass. Captions keep
+proper case (`Leo`, `Mia`, `I`) in the lower-third safe zone; a 0.9 s end buffer prevents cutoffs.
+
 ## 5. Why it works
 
 Shorts get pushed when people stay instead of swiping and watch to the end (or again). First 2.5 s: the rule and
@@ -160,6 +223,9 @@ score: <n>/22
 
 ## Script
 <the full narration, one paragraph>
+
+## Dialogue turns (script_multivoice.json)
+<the same words as JSON turns: speaker / emotion / text / trigger_fall — see "Multi-speaker dialogue turns">
 
 ## Pictures
 | sentence | objects | places | actions | engine has it? |

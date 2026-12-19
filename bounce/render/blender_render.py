@@ -572,7 +572,8 @@ def _apply_frame(scn, *_):
     for name, st in fr["actors"].items():
         vis = st.get("vis", True)
         for ob in rigs[name]["collection"].objects:
-            ob.hide_render = not vis
+            ob.hide_render = not vis or (st.get("bare_head", False) and ob.type == "MESH"
+                                        and ob.parent == rigs[name]["parts"]["Head"])
         t_now = (scn.frame_current - 1) / data["fps"]
         for objs, t0, t1 in HELD.get(name, []):
             show = vis and t0 <= t_now <= t1

@@ -1,0 +1,19 @@
+{
+  "name": "annie",
+  "role": "Bell Park student",
+  "height": 0.94,
+  "body_colors": {
+    "head": "#9F6241",
+    "torso": "#9F6241",
+    "left_arm": "#9F6241",
+    "right_arm": "#9F6241",
+    "left_leg": "#9F6241",
+    "right_leg": "#9F6241"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    6794704014
+  ],
+  "shirt": "assets/generated/bell_park/annie.png",
+  "pants": 4158128641
+}

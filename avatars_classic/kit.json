@@ -1,0 +1,19 @@
+{
+  "name": "kit",
+  "role": "Bell Park student",
+  "height": 0.96,
+  "body_colors": {
+    "head": "#804A38",
+    "torso": "#804A38",
+    "left_arm": "#804A38",
+    "right_arm": "#804A38",
+    "left_leg": "#804A38",
+    "right_leg": "#804A38"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    15069727041
+  ],
+  "shirt": "assets/generated/bell_park/kit.png",
+  "pants": 6432414011
+}

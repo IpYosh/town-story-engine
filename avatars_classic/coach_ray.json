@@ -1,0 +1,19 @@
+{
+  "name": "coach_ray",
+  "role": "gym coach",
+  "height": 1.2,
+  "body_colors": {
+    "head": "#E0AC86",
+    "torso": "#E0AC86",
+    "left_arm": "#E0AC86",
+    "right_arm": "#E0AC86",
+    "left_leg": "#E0AC86",
+    "right_leg": "#E0AC86"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    63690008
+  ],
+  "shirt": 18454240818,
+  "pants": 5330985959
+}

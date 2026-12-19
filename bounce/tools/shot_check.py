@@ -181,6 +181,46 @@ def _shot_problems(S, t, cam, subj, others):
     return out
 
 
+def _track_problems(S, cam, t0, t1, cast, fps):
+    from shots import project
+    info = cam.info
+    if info["reaction"] and info["settled"] >= t1:
+        return ["TRACK: cut before the reaction can be seen"]
+    for i in range(math.ceil((t1-t0)*fps)):
+        t = t0+i/fps
+        view = cam.sample(t)
+        if info["release"] is not None and t >= info["release"]:
+            if t < info["settled"]:
+                continue
+            a = info["reaction"]
+            if not a.visible_at(t):
+                return ["TRACK: reaction actor hidden at %.2fs" % t]
+            errors = _shot_problems(S, t, cam, a, [o for o in cast if o is not a])
+            if errors:
+                return errors
+            continue
+        person = info.get("tracked_actor")
+        if person is not None:
+            if not person.visible_at(t):
+                return ["TRACK: actor hidden at %.2fs" % t]
+            errors = _shot_problems(S, t, cam, person, [a for a in cast if a is not person])
+            if errors:
+                return errors
+            continue
+        if not _visible_prop(info["tracked"], t):
+            return ["TRACK: target hidden at %.2fs" % t]
+        pos = info["position"](t)
+        x, y, depth = project(view, pos)
+        if depth <= .1 or not (.08 <= x <= .92 and .08 <= y <= .92):
+            return ["TRACK: target out of frame at %.2fs" % t]
+        for a in cast:
+            if a.visible_at(t):
+                b = a.bounds(t, hair=0)
+                if _seg_box(view["pos"], pos, [v+.2 for v in b["min"]], [v-.2 for v in b["max"]]) is not None:
+                    return ["BLOCK: %s covers tracking target at %.2fs" % (a.name, t)]
+    return []
+
+
 def check(S, fps=12):
     S.prepare()
     msgs = []
@@ -189,6 +229,10 @@ def check(S, fps=12):
     for k, (t0, cam) in enumerate(cuts):
         t1 = cuts[k + 1][0] if k + 1 < len(cuts) else S.duration
         info = getattr(cam, "info", None) or {}
+        if info.get("kind") == "track":
+            for issue in _track_problems(S, cam, t0, t1, cast, fps):
+                msgs.append("shot %.1f-%.1fs %s" % (t0, t1, issue))
+            continue
         subs = [a for a in info.get("subjects", []) if a.visible_at(t0 + 0.05)]
         if not subs:
             continue
@@ -271,3 +315,31 @@ def check(S, fps=12):
     for (a, c), (t, ov) in worst.items():
         msgs.append("CLIP: %s overlaps a %s at %.2fs (%.2f studs)" % (a, c, t, ov))
     return msgs
+
+
+def report(S):
+    """Shot-rhythm summary from cut metadata only (no sampling, no render).
+    ponytail: flags the house-rule violations that matter (shot >3 s, flash shots,
+    same subjects+kind 3x in a row); upgrade to camera-velocity metrics if needed."""
+    cuts = sorted(S.cuts, key=lambda c: c[0])
+    shots, flags = [], []
+    sigs = []
+    for k, (t0, cam) in enumerate(cuts):
+        t1 = cuts[k + 1][0] if k + 1 < len(cuts) else S.duration
+        info = getattr(cam, "info", {}) or {}
+        kinds = info.get("kind", "?")
+        subjects = tuple(s.name for s in info.get("subjects", []) if hasattr(s, "name"))
+        item = info.get("tracked") or {}
+        tracked = getattr(info.get("tracked_actor"), "name", None) or item.get("creature_id", item.get("name", ""))
+        shots.append(dict(t0=round(t0, 2), dur=round(t1 - t0, 2), kind=kinds,
+                          subjects=list(subjects), tracked=tracked))
+        sigs.append((kinds, subjects, tracked))
+        if t1 - t0 > 3.0:
+            flags.append("LONG: shot at %.1fs holds %.1fs (>3s house rule)" % (t0, t1 - t0))
+        if 0 < t1 - t0 < 0.4:
+            flags.append("FLASH: shot at %.1fs is only %.2fs" % (t0, t1 - t0))
+    for k in range(2, len(sigs)):
+        if sigs[k] == sigs[k - 1] == sigs[k - 2]:
+            flags.append("REPEAT: same %s shot on %s 3x in a row at %.1fs" % (sigs[k][0], list(sigs[k][1]), shots[k]["t0"]))
+    return dict(n_shots=len(shots), shots=shots, flags=flags,
+                longest=max((s["dur"] for s in shots), default=0.0))

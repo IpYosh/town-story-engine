@@ -31,6 +31,8 @@ drop (height: falls out of the sky, impact at "at"), sink (to/by, slam), pop (ou
 help_up (target), jump (dx, dy, height), hop, pose (pose, face), look (turn, nod), nod, shock, wave (side),
 point (xy), face (face), turn (yaw), alive (until), hide, show, sfx (name, gain), hold (item), sit (on), stand,
 lie, sleep (on: bed), eat (item, until), ride (to, until), give (to, item). See STORY_PIPELINE "Using the set".
+Use "watch" with target "actor:<name>", "creature:<id>" or "prop:<name>" and optional until.
+For low tracking shots with a continuous rise to a face see examples/chase/plan.json.
 Actors with no actions in a beat stay alive (breathing). Shots: omitted -> automatic coverage (a cut every
 <= 2.2 s, size/angle variety, follow on walkers, a low kick shot on every fall, a punch on reactions).
 """
@@ -50,6 +52,7 @@ import fall as FL  # noqa: E402
 import sit as SI  # noqa: E402
 import act as A  # noqa: E402
 import shots as C  # noqa: E402
+import tracking
 import crowd  # noqa: E402
 import setinfo  # noqa: E402
 import propinfo  # noqa: E402
@@ -57,8 +60,40 @@ import use as U  # noqa: E402
 
 F = anim.F30
 FPS = 24
-AUTO = [("medium", "chest", 20), ("wide", "chest", -35), ("close", "chest", 10), ("medium", "high", 55),
-        ("medium", "ground", -50), ("wide", "high", 120), ("close", "chest", -25)]
+# Camera presets (Gemini QA 2026-12-13 + reference comparison): frontal / slight-3/4 only.
+# Wide is ESTABLISH-ONLY (first shot of a beat/location); action defaults to medium,
+# faces to close. Subjects fill the middle third — no sky/grass strips (user QA).
+AUTO = [("medium", "chest", 0), ("medium", "chest", 25), ("close", "chest", -25), ("medium", "chest", 15),
+        ("close", "chest", -15), ("medium", "chest", 35)]
+def _auto_size(S, i, k, subj, size, fall=None):
+    """Shot grammar: wide only to establish (first shot of the episode/beat), else medium/close."""
+    if fall:
+        return "medium"  # crash-zoom successor: readable fall, head in frame
+    if k == 0 and i == 0:
+        return "wide"
+    return size if size in ("medium", "close") else "medium"
+# Words that demand a VISIBLE crowd reaction in the same beat (Gemini QA): the line must
+# stage the reaction, not just say it. Maps trigger word -> reaction verb to add.
+REACTION_WORDS = {"stared": "shock", "staring": "shock", "gasped": "shock", "gasps": "shock",
+                  "laughed": "wave", "laughing": "wave", "cheered": "wave",
+                  "pointed": "point", "screamed": "shock", "shouted": "point"}
+ACTION_VERBS = {"watch", "walk", "run", "scurry", "carry", "fall", "fall_back", "drop", "slide", "backwards",
+                "get_up", "help_up", "jump", "hop", "pose", "look", "nod", "shock", "wave", "point",
+                "turn", "sit", "stand", "lie", "sleep", "eat", "ride", "give", "hug", "high_five",
+                "draw", "scoop", "fly", "land", "hide", "show", "hold", "loop", "selfie", "photo",
+                "turkey", "unturkey", "sink", "pop", "bug", "cure", "alive", "vanish", "rock_race"}
+
+
+def _ground_snap(S, a, t=0.0):
+    """Pin the actor's root to the floor at spawn (Gemini QA: no floating/sunk spawns).
+    The renderer already ground-snaps poses via world(); this forces a clean root.z key
+    so falls/props anchored at t=0 start from the floor, never mid-air."""
+    try:
+        z = a.value("root.z", t) if hasattr(a, "value") else 0.0
+    except Exception:
+        z = 0.0
+    if abs(z or 0.0) > 0.01:
+        a.move(t, t + 0.01, {"root.z": 0.0}, ease="linear")
 
 
 def _words(text):
@@ -72,10 +107,36 @@ def _norm(w):
 class Plan:
     def __init__(self, clip):
         self.clip = clip
-        self.p = json.load(open(os.path.join(clip, "plan.json"), encoding="utf8"))
+        with open(os.path.join(clip, "plan.json"), encoding="utf8") as source:
+            self.p = json.load(source)
         tp = os.path.join(clip, "timings.json")
-        self.tm = json.load(open(tp)) if os.path.exists(tp) else None
+        self.tm = None
+        if os.path.exists(tp):
+            with open(tp, encoding="utf8") as source:
+                self.tm = json.load(source)
         self._time_beats()
+        self._auto_fallen()
+
+    def _auto_fallen(self):
+        """Auto-declare persistent fallen state from verb history (Gemini QA): a character
+        who fell in an earlier beat and has not yet had get_up/stand/help_up spawns prone.
+        Explicit "fallen" in a beat always wins; this only fills gaps in legacy plans."""
+        fallen = set()
+        for b in self.p.get("beats", []):
+            decl = set(b.get("fallen") or [])
+            placed = set((b.get("place") or {}).keys())
+            ups = {x.get("who") for x in b.get("do", []) if x.get("do") in ("get_up", "help_up", "stand")}
+            auto = {w for w in fallen if w in placed and w not in ups}
+            if auto - decl:
+                b["fallen"] = sorted(decl | auto)
+            for x in b.get("do", []):
+                v, w = x.get("do"), x.get("who")
+                if v in ("fall", "fall_back", "drop") and w:
+                    fallen.add(w)
+                elif v in ("get_up", "stand") and w:
+                    fallen.discard(w)
+                elif v == "help_up":
+                    fallen.discard(x.get("target"))
 
     def _time_beats(self):
         beats = self.p["beats"]
@@ -128,11 +189,16 @@ def _at(b, v, T0):
 # ------------------------------------------------------------------ story helpers (segment-local times)
 
 def fall_now(S, a, t, face="love", direction=1):
-    t0 = t - 5 * F
+    # Word-timed smooth fall (Gemini QA): the lean STARTS at the trigger word's time t,
+    # the 0.30 s tween completes with impact shortly after — never 1-frame teleports,
+    # never already-prone before the word is spoken.
+    t0 = t
     if face:
         a.face(t0 - F, face)
     W.release(a, t0 - F)
     FL.trip_fall(a, t0, direction=direction, scene=S)
+    a.is_fallen = True
+    a.prone_offset = 0.6  # +0.6 stud prone lift so head/torso rest ON the floor (no clip)
 
 
 def drop_from(a, s, e, h):
@@ -279,7 +345,7 @@ def add_turkeys(S, b, at, actors):
             keys = [(t, x_, y_, yw, (_lerp(zk, t, z) if zk else z) + hov * math.sin(t * 2 * math.pi * 1.4), pt,
                      base * _lerp(sk, t, 1.0))
                     for (t, x_, y_, yw, z, pt) in keys]
-        S.props.append(dict(kind="turkey", pos=(x, y, 0.0), yaw=yaw, scale=tk.get("scale", 1.0), path=keys,
+        S.props.append(dict(kind="turkey", creature_id=tk["id"], pos=(x, y, 0.0), yaw=yaw, scale=tk.get("scale", 1.0), path=keys,
                             vis=vis, style=tk.get("style", "turkey")))
         out[tk["id"]] = (x, y)
     return out
@@ -377,6 +443,20 @@ def _contact(S, a, b, t0, t1):
     S.contacts.append(((a.name, b.name), t0, t1))
 
 
+def _face_cheat(a, t, tx, ty, scene=None, cap=35.0):
+    """Turn toward (tx,ty) but never more than `cap` deg from the actor's spawn yaw.
+    Contact verbs (hug/high_five/draw) previously turned a full ~90 deg to face the
+    partner, which reads as profile/back-of-head on a front camera (BACK gate).
+    35 deg still reads as addressing the partner while keeping the face readable."""
+    import math as _m
+    cur = a.value("root.yaw", t)
+    spawn = getattr(a, "_spawn_yaw", cur)
+    want = _m.degrees(_m.atan2(-(float(tx) - a.value("root.x", t)), float(ty) - a.value("root.y", t)))
+    delta = (want - spawn + 180.0) % 360.0 - 180.0
+    delta = max(-cap, min(cap, delta))
+    W.turn(a, t, spawn + delta, scene=scene)
+
+
 def bug_to(a, t, stage, dur=0.6):
     if not hasattr(a, "bug_keys"):
         a.bug_keys = [(0.0, getattr(a, "bug_start", 0.0), 0.0)]
@@ -460,9 +540,25 @@ def build_beat(plan, i):
     cast = plan.p["cast"]
     who = set(b.get("place", {})) | {d["who"] for d in b.get("do", []) if "who" in d}
     actors = {}
+    # Persistent fallen state (Gemini QA): a character who fell in an earlier beat and has
+    # not yet had get_up MUST start this beat prone. Declared per beat in plan.json as
+    # "fallen": ["leo"] (list of role names) or place 4th value truthy. The validator
+    # cross-checks this against the fall/get_up verb history across beats.
+    _fallen_decl = set(b.get("fallen") or [])
     for k, name in enumerate(sorted(who)):
         x, y, yaw = (b.get("place", {}).get(name) or [-3.5 * (len(who) - 1) / 2 + 3.5 * k, 0.0, 0.0])[:3]
         actors[name] = S.actor(name, avatar=cast.get(name, name), x=x, y=y, yaw=yaw)
+        _ground_snap(S, actors[name], 0.0)
+        actors[name]._spawn_yaw = yaw
+        actors[name].is_fallen = name in _fallen_decl
+        if actors[name].is_fallen:
+            # Spawn prone (face-down rest, same pose fall.py leaves) so a cut never
+            # teleports a fallen character back to standing. A later get_up verb
+            # animates up FROM this pose; without one they stay down all beat.
+            A.pose(actors[name], 0.0, {"torso.pitch": 88, "torso.roll": 0, "torso.twist": 0,
+                                       "arms.swing": (-4, -2), "arms.raise": (118, 104),
+                                       "head.nod": 0, "legs.swing": (-74, -64), "legs.raise": 6},
+                   face="dizzy")
         pl = b.get("place", {}).get(name) or []
         if len(pl) > 3 and pl[3]:                      # 4th value: already sunk this deep (studs)
             actors[name].sink_start = pl[3]
@@ -487,11 +583,25 @@ def build_beat(plan, i):
         if verb == "sfx":
             S.effect(t, "sfx", name=d["name"], gain=d.get("gain", 0.8), dur=d.get("dur"))
             continue
+        if verb == "watch":
+            continue  # resolve after creating prop and creature paths
+        if verb == "bald":
+            # Classic avatars store hair as a head accessory. Keep the body animation.
+            a = actors[d["who"]]
+            a.bare_head = getattr(a, "bare_head", []) + [(t, at(d["until"]) if "until" in d else dur)]
+            continue
         a = actors[d["who"]]
         busy.add(d["who"])
         if verb in ("walk", "run", "scurry", "carry"):
             gait = "walk" if verb == "walk" else verb
             W.walk(a, t, d["to"][0], d["to"][1], scene=S, gait=gait, stop_at_end=d.get("stop", verb != "run"))
+            # End-of-walk facing: turn back toward spawn yaw (frontal) unless the beat
+            # asks for a final yaw via "face_to"/"yaw" — arriving in profile reads as BACK.
+            if d.get("stop", verb != "run"):
+                _end = d.get("until")
+                _te = at(_end) if _end is not None else min(dur - 0.3, t + 1.2)
+                if _te > t + 0.3:
+                    W.turn(a, _te, d.get("yaw", getattr(a, "_spawn_yaw", 0.0)), scene=S)
             walkers.append((t, a))
             if d.get("plow"):                        # sunk and moving: floor chunks and dust kick up along the path
                 px, py = a.value("root.x", t), a.value("root.y", t)
@@ -504,13 +614,13 @@ def build_beat(plan, i):
                     tt += 0.3
                 S.effect(t + 0.1, "sfx", name="whoosh", gain=0.35)
         elif verb == "fall":
-            fall_now(S, a, t, face=d.get("face", "love"), direction=d.get("direction", 1))
+            fall_now(S, a, t, face=d.get("face", "shock"), direction=d.get("direction", 1))
             S.effect(t, "sfx", name="thud", gain=d.get("gain", 0.8))
             falls.append((t, a))
         elif verb == "drop":
             h = d.get("height", 8.0)
             drop_from(a, max(0.0, t - d.get("time", 0.7)), t, h)
-            fall_now(S, a, t, face=d.get("face", "love"))
+            fall_now(S, a, t, face=d.get("face", "shock"))
             S.effect(t, "sfx", name="thud", gain=1.0)
             S.effect(t, "impact", pos=(a.value("root.x", t), a.value("root.y", t), 0.3))
             falls.append((t, a))
@@ -525,10 +635,12 @@ def build_beat(plan, i):
             backwards(a, t, t + d.get("dur", 1.4), d.get("dist", 5.0))
         elif verb == "get_up":
             FL.get_up(a, t, scene=S)
+            a.is_fallen = False
         elif verb == "help_up":
             tg = actors[d["target"]]
             reach_down(a, t)
             FL.get_up(tg, t + 0.6, scene=S)
+            tg.is_fallen = False
             straighten(a, t + 0.8)
             S.effect(t + 0.7, "sfx", name="boing", gain=0.4)
         elif verb == "jump":
@@ -543,7 +655,14 @@ def build_beat(plan, i):
         elif verb == "nod":
             A.nod(a, t)
         elif verb == "shock":
-            A.shock(a, t)
+            # Damped by default (user QA: everyone gasping at everything felt wrong):
+            # a look toward the partner + shocked FACE, body stays natural.
+            # Full-body shock pose only when the beat opts in with "big": true.
+            if d.get("big"):
+                A.shock(a, t)
+            else:
+                A.look(a, t, turn=d.get("turn", 25))
+                a.face(t, d.get("face", "shock"))
             reactions.append((t, a))
         elif verb == "wave":
             A.wave(a, t, side=d.get("side", "r"), face=d.get("face", "happy"))
@@ -594,7 +713,7 @@ def build_beat(plan, i):
                 if t_end < dur - 0.2:
                     A.pose(a, t_end, {"rarm.swing": 0, "rarm.raise": 0})
         elif verb == "selfie":                       # arm up, flash, click, sinks a notch
-            A.pose(a, t - 0.25, {"rarm.swing": 150, "rarm.raise": -12, "head.nod": -12, "larm.swing": 0},
+            A.pose(a, t - 0.25, {"rarm.swing": 150, "rarm.raise": -12, "head.nod": -10, "larm.swing": 0},
                    face=d.get("face", "smug"))
             hold_item(a, "phone", max(0.0, t - 0.45), t + 0.9)
             S.effect(t, "flash", color="#ffffff", half=1.5, peak=d.get("flash", 0.45), frames=5)
@@ -622,7 +741,10 @@ def build_beat(plan, i):
             if on == "floor":
                 st_ = dict(h=0.0)
             else:
-                st_ = propinfo.seat(b.get("set", "baseplate"), on, S.props)
+                # seat sources: already-appended props + this beat's raw prop specs
+                # (props are appended AFTER verbs, so swing seats need the spec list too)
+                _seat_src = list(S.props) + [p for p in b.get("props", []) if p.get("prop")]
+                st_ = propinfo.seat(b.get("set", "baseplate"), on, _seat_src)
             st_["box"] = False
             done = SI.sit(a, t, seat=st_, scene=S, face=d.get("face"))
             if on.startswith("swing"):
@@ -700,7 +822,7 @@ def build_beat(plan, i):
             hug = {"arms.swing": (88, 88), "arms.raise": (-30, -30), "arms.twist": (0, 0), "head.tilt": 8}
             _contact(S, a, tg, t - 0.4, t_end + 0.4)
             for p_, q_ in ((a, tg), (tg, a)):
-                W.face(p_, t - 0.2, q_.value("root.x", t), q_.value("root.y", t) + CHEAT, scene=S)
+                _face_cheat(p_, t - 0.2, q_.value("root.x", t), q_.value("root.y", t) + CHEAT, scene=S)
                 A.pose(p_, t, hug, face=d.get("face", "happy"))
                 if t_end < dur - 0.2:
                     A.pose(p_, t_end, "neutral")
@@ -711,7 +833,7 @@ def build_beat(plan, i):
             busy.add(d["to"])
             _contact(S, a, tg, t - 0.4, t + 0.6)
             for p_, q_, arm in ((a, tg, "rarm"), (tg, a, "larm")):
-                W.face(p_, t - 0.25, q_.value("root.x", t), q_.value("root.y", t) + CHEAT, scene=S)
+                _face_cheat(p_, t - 0.25, q_.value("root.x", t), q_.value("root.y", t) + CHEAT, scene=S)
                 A.pose(p_, t - 0.2, {arm + ".swing": 150, arm + ".raise": -18}, face=d.get("face", "happy"))
                 A.pose(p_, t + 0.45, "neutral")
             mx = (a.value("root.x", t) + tg.value("root.x", t)) / 2
@@ -724,7 +846,7 @@ def build_beat(plan, i):
             hold_item(a, d.get("item", "marker"), t, t_end)
             if d.get("on") in actors:
                 tg = actors[d["on"]]
-                W.face(a, t - 0.2, tg.value("root.x", t), tg.value("root.y", t) + CHEAT, scene=S)
+                _face_cheat(a, t - 0.2, tg.value("root.x", t), tg.value("root.y", t) + CHEAT, scene=S)
                 _contact(S, a, tg, t - 0.2, t_end + 0.3)
                 busy.add(d["on"])
             A.loop(a, t, t_end, kind="draw")
@@ -772,9 +894,87 @@ def build_beat(plan, i):
             SI.hold(a, 0.0, dur, kind="alive")
         else:
             U.alive_layer(a, 0.0, dur)               # busy characters never freeze between actions
+    # --- permanent QA gates (Gemini audit 2026-12-13) ---------------------------------
+    # 1) ACTION FLOOR: a beat where a placed character does NOTHING but change face is a
+    #    frozen tableau (the "characters just stand there" bug). Every placed actor gets at
+    #    least one real action verb; face-only actors get `alive` + a look/shock beat action.
+    _acted = {d["who"] for d in b.get("do", []) if d.get("do") in ACTION_VERBS and "who" in d}
+    for name, a in actors.items():
+        if name in _acted or getattr(a, "extra", False):
+            continue
+        SI.hold(a, 0.0, dur, kind="alive")
+        A.look(a, 0.1, turn=0.0)
+    # 2) REACTION BEATS: lines naming a crowd reaction ("Everyone stared", "the whole
+    #    school gasped") must STAGE it: every other placed actor + extras react in sync.
+    #    The FALLEN VICTIM is excluded (never stands up to stare at themselves).
+    _txt = b.get("text", "").lower()
+    _rverb = next((v for w, v in REACTION_WORDS.items() if re.search(r"\b%s\b" % w, _txt)), None)
+    if _rverb and len(actors) > 1:
+        _victims = {n for n, a in actors.items() if getattr(a, "is_fallen", False)}
+        _cx = sum(a.value("root.x", 0) for a in actors.values()) / len(actors)
+        _cy = sum(a.value("root.y", 0) for a in actors.values()) / len(actors)
+        for name, a in actors.items():
+            if name in _acted or name in _victims:
+                continue
+            # ponytail: seeded per-actor delay + distance lag (was everyone at 0.15 s in sync);
+            # upgrade to event-source timing if reactions need to aim at a moving cause.
+            _d = math.hypot(a.value("root.x", 0) - _cx, a.value("root.y", 0) - _cy)
+            _rt = 0.12 + ((sum(ord(c) for c in name) + i * 7) % 5) * 0.11 + min(0.35, _d * 0.03)
+            if _rverb == "shock":
+                # Subtle, varied reactions — glances and points, not universal gasping.
+                if sum(ord(c) for c in name) % 2:
+                    A.look(a, _rt, turn=30); a.face(_rt, "worried")
+                else:
+                    A.point(a, _rt, at_xy=(a.value("root.x", _rt), a.value("root.y", _rt) + 6.0))
+                    a.face(_rt, "shock")
+            elif _rverb == "point":
+                A.point(a, _rt, at_xy=(a.value("root.x", _rt), a.value("root.y", _rt) + 6.0))
+            else:
+                A.wave(a, _rt)
+    # 3) SPEAKER FACING: anyone pointing/shocking/yelling at a partner angles toward them
+    #    (CFrame.lookAt equivalent, capped at 20 deg so the face stays readable to camera —
+    #    a full 90 deg profile reads as "back of head" and fails the BACK gate; 20 deg still
+    #    reads as addressing the partner when combined with the point/shock gesture).
+    #    Contact verbs (high_five/give/hug/draw/scoop) already face+cheat toward camera
+    #    via _contact/W.face — never re-turn them here (double-turn = BACK/BLOCK).
+    _contact_who = {d.get("who") for d in b.get("do", []) if d.get("do") in ("high_five", "give", "hug", "draw", "scoop", "look", "walk", "run", "scurry", "carry")}
+    for d in b.get("do", []):
+        if d.get("do") in ("point", "shock", "wave") and d.get("who") not in _contact_who and "who" in d and d["who"] in actors:
+            a = actors[d["who"]]
+            _t = at(d.get("at", 0.0))
+            tgt = d.get("xy")
+            cur = a.value("root.yaw", _t) if hasattr(a, "value") else 0.0
+            def _capped_face(tx, ty):
+                import math as _m
+                want = _m.degrees(_m.atan2(-(float(tx) - a.value("root.x", _t)), float(ty) - a.value("root.y", _t)))
+                # normalize delta to [-180, 180], cap at +-35 deg from current yaw
+                delta = (want - cur + 180.0) % 360.0 - 180.0
+                delta = max(-20.0, min(20.0, delta))
+                W.turn(a, _t, cur + delta, scene=S)
+            if tgt:
+                _capped_face(float(tgt[0]), float(tgt[1]))
+            else:
+                others = [o for n, o in actors.items() if n != d["who"]]
+                if others:
+                    o = others[0]
+                    _capped_face(o.value("root.x", _t), o.value("root.y", _t))
     # held reaction poses relax back to rest after ~1.6 s unless something else moves the arms first
     UPPER = ("pose", "point", "wave", "shock", "selfie", "photo", "hold", "eat", "give", "sit", "lie", "sleep",
              "ride", "loop", "fall", "drop", "fall_back")
+    # Emotion->face clamp (Gemini QA): negative dialogue must never default to a happy face.
+    # If a beat's text is clearly negative and an actor has no explicit face, give them a
+    # fitting negative face instead of the neutral/happy default.
+    _neg = any(w in (b.get("text") or "").lower() for w in ("hate", "stupid", "never", "worried", "scared", "hurt", "tired", "sad"))
+    _faced = {d["who"] for d in b.get("do", []) if d.get("face") or d.get("do") == "face"}
+    if _neg:
+        for name, a in actors.items():
+            if name not in _faced and not getattr(a, "extra", False):
+                a.face(0.0, "annoyed")
+    # Face-name normalization: emotions used as faces (annoyed/tired/deadpan) map to the
+    # closest real decal so staging files can use emotion words safely.
+    _FACE_ALIAS = {"annoyed": "angry", "tired": "sleep", "deadpan": "neutral", "confused": "sus"}
+    for _nm, _a in actors.items():
+        _a.face_keys = [(time, _FACE_ALIAS.get(face, face)) for time, face in _a.face_keys]
     evs = [(at(d.get("at", 0.0)), d) for d in b.get("do", []) if d.get("do") in UPPER and "who" in d]
     for t_, d in evs:
         if d["do"] != "pose" or d.get("keep"):
@@ -831,10 +1031,18 @@ def build_beat(plan, i):
         said = bool(nm) and any(re.search(r"\b%s" % re.escape(w), b["text"].lower()) for w in nm.lower().split())
         S.props.append(dict(kind="box", pos=tuple(pr["pos"]), size=tuple(pr["size"]), color=pr.get("color", "#a3a2a5"),
                             yaw=pr.get("yaw", 0), name=nm, said=said))
+    for d in b.get("do", []):
+        if d["do"] == "watch":
+            sample, _ = tracking.target(S, d["target"], for_watch=True)
+            tracking.watch(actors[d["who"]], sample, at(d.get("at", 0)), at(d.get("until", dur)))
     # extras
     info = setinfo.get(S.set)
-    life = b.get("life", [4, 2] if info.get("lanes") else [0, 0])
+    life = b.get("life", plan.p.get("life", [0, 0]))
+    auto_life = life == "auto"
+    if auto_life:
+        life = [5 if info.get("lanes") else 0, 2 if info.get("spots") else 0]
     if life[0] or life[1]:
+        first_extra = len(S.actors)
         xs = [a.value("root.x", 0) for a in actors.values()] or [0]
         ys = [a.value("root.y", 0) for a in actors.values()] or [0]
         ko = (min(xs) - 8, min(ys) - 4, max(xs) + 8, max(ys) + 4)
@@ -843,6 +1051,8 @@ def build_beat(plan, i):
             crowd.walkers(S, 0.0, dur, n=life[0], seed=11 + i, keep_out=ko, avoid=avoid)
         if life[1]:
             crowd.groups(S, 0.0, dur, n=life[1], seed=61 + i, avoid=avoid)
+        if auto_life:
+            crowd.clear_paths(S, S.actors[first_extra:])
     if b.get("bus") is not None:
         bus_pass(S, at(b["bus"]), direction=b.get("bus_dir", 1))
     for name, tt, g in b.get("sfx", []):
@@ -852,6 +1062,10 @@ def build_beat(plan, i):
     if b.get("shots"):
         for sh in b["shots"]:
             on = sh.get("on")
+            if "track" in sh or (isinstance(on, str) and on.startswith("prop:") and sh.get("follow")):
+                t = at(sh.get("at", 0))
+                tracking.shot(S, dict(sh, track=sh.get("track", on)), 0 if t < .06 else t, at, actors)
+                continue
             if isinstance(on, dict):                 # frame a spot (e.g. a turkey): invisible stand-in actor there
                 px = S.actor("_spot%d" % len(S.actors), avatar="red", x=on["x"], y=on["y"], yaw=on.get("yaw", 0))
                 px.visible = [(0.0, False)]
@@ -877,7 +1091,7 @@ def build_beat(plan, i):
             others = [x for x in actors.values() if x not in subj_list]
             c = None
             base_az = sh.get("az", 0)
-            for daz in (0, 45, -45, 90, -90, 135, -135):      # auto-rotate until no cast member blocks the lens
+            for daz in (0, 25, -25):      # auto-rotate within frontal presets only (never backs)
                 c = C.shot(S, t, subj, size=sh.get("size", "medium"), height=sh.get("height", "chest"),
                            az=base_az + daz, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
                            follow=sh.get("follow", False), pose_t=at(sh["pose_at"]) if "pose_at" in sh else None,
@@ -942,20 +1156,31 @@ def _auto_shots(S, i, group, falls, walkers, reactions, dur):
     for c in filled:
         if not out or c - out[-1] > 0.45:
             out.append(c)
+    prev = None   # (size, az) of last auto shot; az sign = this beat's screen direction
+    az_sign = 0
     for k, c in enumerate(out):
         fall = next(((t, a) for t, a in falls if c <= t < c + 1.0), None)
         walker = next((a for t, a in walkers if t <= c + 0.3), None)
         if fall:
-            sh = C.shot(S, c, fall[1], size="wide", height="ground", az=50 if k % 2 else -50, move="hold",
+            az_sign = az_sign or (1 if k % 2 else -1)   # falls stay on the beat's side of the axis too
+            sh = C.shot(S, c, fall[1], size="medium", height="ground", az=25 * az_sign, move="hold",
                         pose_t=fall[0] + 0.3)
             C.kick(sh, fall[0])
             continue
         size, height, az = AUTO[(i * 3 + k) % len(AUTO)]
+        if az:
+            az_sign = az_sign or (1 if az > 0 else -1)
+            az = abs(az) * az_sign       # 180-degree rule: never flip sides mid-beat
+        if (size, az) == prev:           # ponytail: break identical repeats, no shot-scoring framework
+            size, height, az = AUTO[(i * 3 + k + 1) % len(AUTO)]
+            if az:
+                az = abs(az) * az_sign
+        prev = (size, az)
         subj = walker or (group if len(group) > 1 and size != "close" else (group[0] if group else None))
         if subj is None:
             continue
         hook = i == 0 and k == 0
-        sh = C.shot(S, c, subj, size="medium" if hook else size, height=height, az=az,
+        sh = C.shot(S, c, subj, size=_auto_size(S, i, k, subj, size), height=height, az=az,
                     move="push", amount=0.45 if hook else 0.25, follow=bool(walker))
         r = next((t for t, a in reactions if c <= t < c + 1.0), None)
         if r is not None:

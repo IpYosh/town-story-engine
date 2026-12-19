@@ -142,6 +142,49 @@ built fresh: actors, moves, shots and extras. Times in builders are absolute vid
 
 ### Background life (moves/crowd.py)
 
+New plans have top-level `"life": "auto"`. Where lanes or spots exist, the planner tries
+five walkers and two bystanders and removes routes too close to the cast or pets.
+Beat-level `"life": [0, 0]` keeps a private scene empty. Explicit counts keep manual control.
+Check the preview for actual visibility. Extras can be outside a tight shot.
+
+### Following the action (examples/chase/plan.json)
+
+When an object drives a joke, show where it goes before cutting to a speaker.
+Use the shared planner for these shots. Custom episode render scripts need to call it
+or use `bounce/camera/tracking.py` directly.
+
+- Add a creature to the beat's existing `turkeys` list. Styles include `mouse`, `cat`,
+  and coat variants like `cat:#94745e`. Set an id, starting mark, walk path and speed.
+- A shot like `{"track":"creature:pip","az":-23,"distance":4.5,"el":7}` travels
+  alongside the creature. Use `"track":"prop:soccer_ball"` for a named library prop with
+  a path. Give repeated props unique names. The camera holds its angle through turns.
+- Add `"reveal":{"at":1.62,"until":2.5,"who":"leo"}` inside that shot to rise to the
+  reaction. Leave a moment before the next cut. Times are beat-local seconds or word marks.
+  Optional shot controls are `lead` (0 to 0.25 seconds), `lift` (vertical offset in studs)
+  and `end_distance` (default 6.5). Keep a clear path for the camera.
+- In the beat's actions, use `{"who":"leo","do":"watch","target":"creature:pip","at":0,"until":2.6}`
+  to turn the head and shoulders. Avoid overlapping explicit head poses. Use ordinary held
+  shots for dialogue between actions. Check the rise visually, especially around doorways.
+- Run `python examples/chase/test_tracking.py` for the tests and
+  `python bounce/run.py examples/chase/story.py --res 360x640 --samples 5 --out bounce/out/chase_review`
+  for the silent demo.
+
+### Actor tracking and appearance
+
+- Use `"track":"actor:kai"` in a shot or `"target":"actor:kai"` in a watch action.
+  Two actors can watch each other. Watch uses the underlying pose to avoid feedback.
+  Keep both faces visible when staging dialogue. Check the actual frames after baking.
+- `{"who":"kai","do":"bald","at":"w4"}` hides all mesh accessories attached to
+  the head, including hats or glasses. Use an avatar with hair as its only head accessory.
+  Optional `until` restores them. Repeat in later beats where the state persists.
+- `{"who":"kai","do":"hold","item":"clippers"}` puts hair clippers in the hand.
+  Stage the change of appearance separately. See `examples/chase/reaction.py`.
+- A bedroom alone no longer passes the mirror check. Show the reflection explicitly.
+  The checker inspects plan entries, so custom drawing scripts may need a documented
+  waiver for effects they implement independently. Always review the actual video.
+
+### Manual crowd placement
+
 ```python
 life(S, walkers=4, groups=2, seed=11, keep_out=(x0, y0, x1, y1))   # helper in story.py
 crowd.walkers(S, 0, S.duration, n=8, gait="scurry", speed=7.0)     # fire drill
@@ -377,16 +420,47 @@ python bounce/tools/story_render.py bounce/clips/<name> --only-post        # re-
 
 Steps, in order:
 
-1. Render the segments in parallel.
-2. Join them.
-3. Apply the vivid grade.
-4. Generate foley and ambience.
-5. Add one-word captions.
-6. Mix: voice, music (`MUSIC_DB`), effects, ambience; -14 LUFS.
-7. Write `out.mp4` and contact sheets.
+1. Reuse matching shots and draw the others in parallel.
+2. Put the frames in order and collect the sound effects.
+3. Apply color and one-word captions together, saving each finished frame once.
+4. Mix the voice, music and effects.
+5. Write `out.mp4` and the full episode contact sheets.
 
 The raw segment frames stay in `segs/` without grading or captions, so the look and the captions can change without
 re-rendering.
+
+### Faster revisions
+
+The usual `make_video.py preview` and `final` commands keep a small
+`render-cache.json` next to each shot's frames. A repeat checks the baked animation,
+visual assets, drawing code, Blender executable, settings and frame contents.
+Missing or changed frames trigger a redraw of that shot. Switching preview to final
+also redraws the shots. Only the most recent version lives in each segment folder.
+Use `--force-render` after changing external resources the project cannot track.
+Use `post` for a sound or caption edit when the pictures and timing are already correct.
+The individual debugging plots and sheets are still available through `bounce/run.py`
+without `--segment`.
+
+For custom Blender episodes with one baked JSON per shot, use `tools/draw_shots.py`
+from this folder. It draws two shots at a time. Set `--jobs 1` if memory is tight.
+Use separate preview and final output folders. The example below matches the specific
+full-HD settings used for Up Top. For standard final quality leave off the last three options.
+
+```
+python tools/draw_shots.py clips/<name>/first.json clips/<name>/hall.json --out clips/<name>/drawn --quality preview --samples 3 --dof -1
+```
+
+Read frames from `drawn/first/frames/0001.png` and `drawn/hall/frames/0001.png`.
+Keep the episode's checks and final sound and caption edit. Split long sequences
+at independent cuts so an interruption costs at most the in-progress shots.
+
+For episodes using the custom 3D stage, reuse the shot loop in
+`clips/one_more_dance/draw.py`. On Windows it can draw four independent shots at
+once for long runs with at least four logical processors and 5 GiB of free memory.
+Use `--jobs 2` to leave the PC more responsive. Keep the chosen width and shutter samples. Use
+`--redo` with the start frames of edited shots, or `--force` after changing shared
+scenery. This separate local workflow checks saved video dimensions, speed and length.
+For remote rendering, see the [Colab instructions](../cloud/README.md).
 
 ## 5. Check before delivering
 

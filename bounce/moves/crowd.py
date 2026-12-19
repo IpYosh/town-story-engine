@@ -20,6 +20,27 @@ EXTRAS = ["ben", "zoe", "theo", "nora", "kai", "lily", "milo", "ivy", "dex", "te
 _count = {}
 
 
+def clear_paths(S, candidates):
+    """Drop auto extras for the whole beat if their route crosses the cast or pets."""
+    if not candidates:
+        return
+    times = [i/12 for i in range(int(S.duration*12)+1)]
+    occupied = [[] for _ in times]
+    for p in S.props:
+        if p.get("kind") == "turkey" and p.get("path"):
+            for i, row in enumerate(occupied):
+                key = p["path"][min(i, len(p["path"])-1)]
+                row.append((key[1], key[2], 1.7 + 1.2*p.get("scale", 1)))
+    for a in S.actors[:]:
+        route = [(a.value("root.x", t), a.value("root.y", t)) for t in times]
+        if a in candidates and any((x-px)**2 + (y-py)**2 < gap**2
+                                   for (x,y), row in zip(route, occupied) for px,py,gap in row):
+            S.actors.remove(a)
+            continue
+        for (x,y), row in zip(route, occupied):
+            row.append((x, y, 3.45))
+
+
 def _name(S):
     k = _count.get(id(S), 0)
     _count[id(S)] = k + 1
@@ -31,9 +52,12 @@ def _pick(rng, avatars, avoid):
     return rng.choice(pool)
 
 
-def walkers(S, t0, t1, n=6, seed=1, lanes=None, avatars=None, gait="walk", avoid=("red", "mia"), speed=4.6,
+def walkers(S, t0, t1, n=6, seed=1, lanes=None, avatars=None, gait="walk", avoid=None, speed=4.6,
             keep_out=None):
-    """n extras on the lanes. keep_out=(x0, y0, x1, y1): never start inside this box (e.g. the hero's mark)."""
+    """n extras on the lanes. keep_out=(x0, y0, x1, y1): never start inside this box (e.g. the hero's mark).
+    avoid=None (default) excludes every avatar already in the scene — extras never clone a lead."""
+    if avoid is None:
+        avoid = tuple({getattr(a, "avatar", "") for a in S.actors} - {""})
     info = setinfo.get(S.set)
     lanes = lanes or info["lanes"]
     if not lanes:
@@ -71,8 +95,10 @@ def walkers(S, t0, t1, n=6, seed=1, lanes=None, avatars=None, gait="walk", avoid
     return out
 
 
-def groups(S, t0, t1, n=3, seed=2, spots=None, avatars=None, avoid=("red", "mia")):
+def groups(S, t0, t1, n=3, seed=2, spots=None, avatars=None, avoid=None):
     """Idle extras standing at spots, breathing, looking around, now and then a gesture."""
+    if avoid is None:
+        avoid = tuple({getattr(a, "avatar", "") for a in S.actors} - {""})
     info = setinfo.get(S.set)
     spots = list(spots or info["spots"])
     rng = random.Random(seed)

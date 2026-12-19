@@ -1,0 +1,19 @@
+{
+  "name": "hugo",
+  "role": "Bell Park student",
+  "height": 0.96,
+  "body_colors": {
+    "head": "#CD8859",
+    "torso": "#CD8859",
+    "left_arm": "#CD8859",
+    "right_arm": "#CD8859",
+    "left_leg": "#CD8859",
+    "right_leg": "#CD8859"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    63690008
+  ],
+  "shirt": "assets/generated/bell_park/hugo.png",
+  "pants": 4158128641
+}

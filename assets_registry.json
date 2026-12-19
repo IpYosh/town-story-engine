@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "version": 1,
+    "purpose": "Single source of truth for every asset the generator may use. If it is not here, it does not exist. validate_episode.py enforces this before TTS/render (Gemini QA 2026-12-13).",
+    "generated_from": ["bounce/core/setinfo.py", "bounce/core/propinfo.py", "bounce/tools/plan_story.py verbs", "assets/avatars_classic/", "assets/sfx/", "settings.json voice.cast"]
+  },
+  "locations": {
+    "school_front": {"use": "outside school, sidewalk, bus stop, street", "waypoints": [[-10, 0.5], [0, 0.5], [2.5, 0.5], [8, -1.5]], "camera_presets": ["front_wide", "front_medium", "three_quarter_medium"]},
+    "school_hall": {"use": "inside school: hallway, lockers, between classes", "waypoints": [[-2.5, 0.5], [2.5, 0.5], [-5, 0.5], [0, 1.0]], "camera_presets": ["front_medium", "front_wide"]},
+    "cafeteria": {"use": "school cafeteria, lunch", "waypoints": [[0, -1.5], [3.5, -1.0], [-2.5, 0.5]], "camera_presets": ["front_medium"]},
+    "dining_room": {"use": "home dining room, breakfast table", "waypoints": [[-2.5, 0.5], [2.5, 0.5]], "camera_presets": ["front_medium", "front_wide"]},
+    "bedroom": {"use": "kid bedroom", "waypoints": [[-2.5, 0.5], [2.5, 0.5]], "camera_presets": ["front_medium"]},
+    "driveway": {"use": "home front yard / driveway", "waypoints": [[-2.5, 0.5], [2.5, 0.5]], "camera_presets": ["front_medium", "front_wide"]},
+    "park": {"use": "park, playground, recess outdoors", "waypoints": [[-2.5, 0.5], [2.5, 0.5]], "camera_presets": ["front_medium", "front_wide"]},
+    "doctor_office": {"use": "doctor office / clinic", "waypoints": [[-2.5, 0.5], [2.5, 0.5]], "camera_presets": ["front_medium"]},
+    "baseplate": {"use": "abstract Roblox world / rule explainers", "waypoints": [[0, 0.5]], "camera_presets": ["front_wide", "front_medium"]},
+    "playground": {"use": "playground", "waypoints": [[0, 0.5]], "camera_presets": ["front_wide"]},
+    "Classroom": {"note": "NO classroom set exists in this engine. Lines saying 'in class' must stage in school_hall or be rewritten. See validate_episode.py LOCATION_WORDS hints.", "valid": false}
+  },
+  "props": {
+    "tray": {"hand": true, "locations": ["cafeteria", "dining_room"]},
+    "microphone": {"hand": false, "locations": ["school_hall", "school_front"], "note": "PA stand mic; pair with PRINCIPAL speaking beat"},
+    "cereal_bowl": {"hand": false, "locations": ["dining_room"]},
+    "hat": {"hand": false, "locations": ["bedroom", "dining_room"]},
+    "cookie": {"hand": true, "locations": ["any"]},
+    "pizza_slice": {"hand": true, "locations": ["any"]},
+    "phone": {"hand": true, "locations": ["any"]},
+    "camera": {"hand": true, "locations": ["any"]},
+    "controller": {"hand": true, "locations": ["any"]},
+    "mug": {"hand": true, "locations": ["any"]},
+    "ticket": {"hand": true, "locations": ["any"]},
+    "homework": {"hand": true, "locations": ["any"]},
+    "bus": {"hand": false, "locations": ["school_front"], "note": "use beat bus field, not a placed prop"},
+    "bike": {"hand": false, "locations": ["any"]},
+    "soccer_ball": {"hand": false, "locations": ["park", "school_front"]},
+    "exam_bed": {"hand": false, "locations": ["doctor_office"]},
+    "swing_set": {"hand": false, "locations": ["park", "playground"]}
+  },
+  "characters": {
+    "red": {"rig": "red", "scale": "kid", "default_voice": "LEO"},
+    "mia": {"rig": "mia", "scale": "kid", "default_voice": "MIA"},
+    "mom": {"rig": "mom", "scale": "adult", "default_voice": "MOM"},
+    "dad": {"rig": "dad", "scale": "adult", "default_voice": "DAD"},
+    "principal": {"rig": "principal", "scale": "adult", "default_voice": "PRINCIPAL", "fx": "pa_bandpass"},
+    "teacher": {"rig": "teacher", "scale": "adult", "default_voice": "TEACHER"},
+    "lunchlady": {"rig": "lunchlady", "scale": "adult", "default_voice": "LUNCHLADY"},
+    "doctor": {"rig": "doctor", "scale": "adult", "default_voice": "DOCTOR"},
+    "bella": {"rig": "bella", "scale": "kid", "default_voice": "BELLA"},
+    "noah": {"rig": "noah", "scale": "kid", "default_voice": "NOAH"},
+    "ms_rose": {"rig": "ms_rose", "scale": "adult", "default_voice": "MSROSE"},
+    "coach_ray": {"rig": "coach_ray", "scale": "adult", "default_voice": "COACH"},
+    "tommy": {"rig": "tommy", "scale": "kid", "default_voice": "TOMMY"},
+    "nana": {"rig": "nana", "scale": "elderly", "default_voice": "NANA"},
+    "_note": "Full roster: python make_video.py cast (39 characters). Extras never wear cast avatars (plan_story enforces)."
+  },
+  "animations": {
+    "verbs": ["walk", "run", "scurry", "carry", "fall", "fall_back", "drop", "slide", "backwards", "get_up", "help_up", "jump", "hop", "pose", "look", "nod", "shock", "wave", "point", "face", "turn", "alive", "hide", "show", "sfx", "hold", "sit", "stand", "lie", "sleep", "eat", "ride", "give", "hug", "high_five", "draw", "scoop", "fly", "land", "loop", "selfie", "photo", "turkey", "unturkey", "sink", "pop", "bug", "cure", "vanish", "rock_race", "watch"],
+    "faces": ["happy", "joy", "angry", "worried", "shock", "confused", "smug", "neutral", "love", "scared", "surprised", "sleep", "dizzy", "cry", "scream", "sad"],
+    "idle_fallback": "alive (breathing drift) — applied automatically to every placed actor; face-only actors also get a look action (action floor)."
+  },
+  "sfx": {
+    "keys": ["thud", "bodyfall", "hit_soft", "hit_soft_light", "whoosh", "sparkle", "ding", "boing", "rise", "fall", "pop", "ui_pop", "ui_toggle", "punch_light", "fire_alarm", "step_concrete", "cloth"],
+    "note": "Spoken onomatopoeia as the NARRATOR ('Thud!') is ALLOWED only when the beat stages the matching impact (fall/drop/slam in the same beat). Validator enforces the pairing."
+  },
+  "camera_presets": {
+    "front_wide": {"az": 0, "size": "wide", "height": "chest"},
+    "front_medium": {"az": 0, "size": "medium", "height": "chest"},
+    "three_quarter_medium": {"az": 25, "size": "medium", "height": "chest"},
+    "forbidden": ["az >= 90 (backs)", "az 120+ orbit shots", "extreme close-up on falls"]
+  }
+}

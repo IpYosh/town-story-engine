@@ -1,0 +1,19 @@
+{
+  "name": "abe",
+  "role": "Bell Park student",
+  "height": 0.94,
+  "body_colors": {
+    "head": "#734934",
+    "torso": "#734934",
+    "left_arm": "#734934",
+    "right_arm": "#734934",
+    "left_leg": "#734934",
+    "right_leg": "#734934"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    78195816190825
+  ],
+  "shirt": "assets/generated/bell_park/abe.png",
+  "pants": 7718540287
+}

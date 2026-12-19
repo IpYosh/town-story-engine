@@ -1,0 +1,19 @@
+{
+  "name": "bella",
+  "role": "classmate girl",
+  "height": 1.0,
+  "body_colors": {
+    "head": "#E0AC86",
+    "torso": "#E0AC86",
+    "left_arm": "#E0AC86",
+    "right_arm": "#E0AC86",
+    "left_leg": "#E0AC86",
+    "right_leg": "#E0AC86"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    76933646020995
+  ],
+  "shirt": 5758521776,
+  "pants": 6148824386
+}

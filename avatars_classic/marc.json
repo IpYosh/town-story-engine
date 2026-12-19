@@ -1,0 +1,19 @@
+{
+  "name": "marc",
+  "role": "Bell Park student",
+  "height": 0.92,
+  "body_colors": {
+    "head": "#6B4430",
+    "torso": "#6B4430",
+    "left_arm": "#6B4430",
+    "right_arm": "#6B4430",
+    "left_leg": "#6B4430",
+    "right_leg": "#6B4430"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    78195816190825
+  ],
+  "shirt": "assets/generated/bell_park/marc.png",
+  "pants": 6432414011
+}

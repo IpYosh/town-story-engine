@@ -22,8 +22,9 @@ ALLG = ["root", "torso", "head", "arms", "legs"]
 
 P = dict(
     # ---- trip_fall / fall_back (ref 6B f136-149)
-    fall_lean=20.0, fall_lean_fr=3.0,   # visible lean first (linear), then the drop
-    fall_drop_fr=2.0,                   # drop from the lean to the floor (ease-in) -> impact 5 fr after t
+    fall_lean=20.0, fall_lean_fr=5.0,   # visible lean first (linear), then the drop
+    fall_drop_fr=4.0,                   # drop from the lean to the floor (ease-in) -> impact 9 fr (~0.30s) after t:
+                                      # smooth TweenService-style topple, never a 1-frame snap (Gemini QA)
     fall_rebound=2.0,                   # deg the body rebounds after the hard stop
     legs_up=(-74.0, -64.0),             # leg swing in the air (face-down; mirrored for back falls)
     legs_hang_fr=5.0, legs_flop_fr=2.0, legs_gap_fr=1.0, legs_thud_fr=1.25, legs_rest=-8.0,

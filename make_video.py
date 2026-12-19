@@ -61,26 +61,46 @@ def cmd_new(a):
         # skeleton: one beat per sentence, to be staged (set, place, do) by the assistant
         sents = re.findall(r"[^.!?]+[.!?\"]*", text)
         beats = [dict(text=s.strip(), set="baseplate", place={}, do=[]) for s in sents if s.strip()]
-        json.dump(dict(cast={}, beats=beats), open(pp, "w", encoding="utf8"), indent=2)
+        json.dump(dict(cast={}, life="auto", beats=beats), open(pp, "w", encoding="utf8"), indent=2)
     print("ready:", d)
     print("next: stage plan.json (sets, places, actions), then: python make_video.py voice", a.name,
           "   (or put your own recording at audio/vo_raw.mp3 first)")
 
 
-def make_voice(d):
+def make_voice(d, provider=None, voice=None, instruct=None, redo=False):
     sys.path.insert(0, os.path.join(ROOT, "audio_tools"))
     import make_voice as MV
-    MV.make(d)
+    MV.make(d, provider=provider, voice=voice, instruct=instruct, redo=redo)
     return True
 
 
 def cmd_voice(a):
     d = clip_dir(a.name)
+    mv = os.path.join(d, "script_multivoice.json")
+    if os.path.exists(mv):
+        # pre-flight gate: never voice/render an episode that would ship frozen/mismatched
+        import subprocess as _sp
+        vr = _sp.run([sys.executable, os.path.join(ROOT, "preflight_check.py"), a.name])
+        if vr.returncode != 0:
+            sys.exit("PREFLIGHT FAILED: fix plan.json/script_multivoice.json (see above), then re-run voice.")
+        # multi-speaker: per-character voices + exact per-line sync -> vo.wav/timings.json/lines.json
+        sys.path.insert(0, os.path.join(ROOT, "audio_tools"))
+        import multivoice as MVoice
+        MVoice.make(d, a.target, a.provider, a.redo)
+        # keep script.txt = flattened turn text so check/captions/dub see the same words
+        try:
+            joined = " ".join(t["text"] for t in MVoice.load_turns(d))
+            open(os.path.join(d, "script.txt"), "w", encoding="utf8").write(joined)
+        except Exception as e:  # noqa: BLE001
+            print("warning: could not refresh script.txt from turns: %s" % e)
+        return
     if not os.path.exists(os.path.join(d, "script.txt")):
         sys.exit("no script.txt in %s yet: run  python make_video.py new %s --script your_script.txt" % (d, a.name))
     have = glob.glob(os.path.join(d, "audio", "vo_raw.*"))
     if not have or a.redo:
-        make_voice(d)
+        make_voice(d, a.provider, a.voice, a.instruct, a.redo)
+    elif a.provider or a.voice or a.instruct:
+        print("Using the existing recording. Add --redo to replace it with the selected voice.")
     subprocess.run([sys.executable, os.path.join(B, "tools", "vo_prep.py"), d, os.path.join(d, "script.txt"),
                     str(a.target)], check=True)
 
@@ -94,7 +114,7 @@ def cmd_dub(a):
     open(os.path.join(d, "script.txt"), "w", encoding="utf8").write(" ".join(c["beats"]))
     os.makedirs(os.path.join(d, "audio"), exist_ok=True)
     if not glob.glob(os.path.join(d, "audio", "vo_raw.*")):
-        make_voice(d)   # tip: pick a voice that speaks the language in settings.json first
+        make_voice(d, a.provider, a.voice, a.instruct)
     subprocess.run([sys.executable, os.path.join(B, "tools", "dub.py"), d], check=True)
 
 
@@ -189,7 +209,17 @@ def cmd_check(a):
 
 def _render(a, extra):
     d = clip_dir(a.name)
+    if a.force_render:
+        extra = extra + ["--force-render"]
     subprocess.run([sys.executable, os.path.join(B, "tools", "story_render.py"), d] + extra, check=True)
+
+
+def _preflight(name):
+    """Mandatory gate before any render (Gemini QA): block on failure."""
+    import subprocess as _sp
+    r = _sp.run([sys.executable, os.path.join(ROOT, "preflight_check.py"), name])
+    if r.returncode != 0:
+        sys.exit("PREFLIGHT FAILED for %s: fix the episode, then re-run. Nothing was rendered." % name)
 
 
 def cmd_demo(a):
@@ -210,7 +240,7 @@ def cmd_demo(a):
     if a.final:
         _render(a, ["--res", "1080x1920", "--samples", "24", "--quality", "final", "--jobs", a.jobs])
     else:
-        _render(a, ["--res", "540x960", "--samples", "8", "--jobs", "4"])
+        _render(a, ["--res", "540x960", "--samples", "8", "--jobs", a.jobs])
     print()
     print("YOUR TEST VIDEO IS READY: " + os.path.join(d, "out.mp4"))
 
@@ -236,12 +266,18 @@ def main():
     ap.add_argument("--script")
     ap.add_argument("--text")
     ap.add_argument("--target", type=float, default=89.0)
+    ap.add_argument("--provider", choices=["qwen", "qwen3-tts", "elevenlabs", "edge", "kokoro", "chatterbox"])
+    ap.add_argument("--voice", help="Single narrator voice name or ID")
+    ap.add_argument("--instruct", help="Qwen preset delivery note for single narration")
     ap.add_argument("--jobs", default=None)
+    ap.add_argument("--force-render", action="store_true", help="redraw even unchanged shots")
     ap.add_argument("--redo", action="store_true", help="voice: make a new voice even if one exists")
     ap.add_argument("--final", action="store_true", help="demo: full quality 1080x1920")
     a = ap.parse_args()
     if a.cmd == "cast":
         return cmd_cast()
+    if a.jobs is None and (a.cmd == "preview" or (a.cmd == "demo" and not a.final)):
+        a.jobs = "4"
     if a.jobs is None:
         sys.path.insert(0, ROOT)
         import settings
@@ -257,9 +293,11 @@ def main():
     elif a.cmd == "check":
         cmd_check(a)
     elif a.cmd == "preview":
-        _render(a, ["--res", "540x960", "--samples", "8", "--jobs", "4"])
+        _preflight(a.name)
+        _render(a, ["--res", "540x960", "--samples", "8", "--jobs", a.jobs])
         subprocess.run([sys.executable, os.path.join(B, "tools", "frame_qc.py"), clip_dir(a.name)])
     elif a.cmd == "final":
+        _preflight(a.name)
         _render(a, ["--res", "1080x1920", "--samples", "24", "--quality", "final", "--jobs", a.jobs])
     elif a.cmd == "dub":
         cmd_dub(a)

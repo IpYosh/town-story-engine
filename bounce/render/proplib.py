@@ -89,6 +89,15 @@ class Kit:
 
 # ------------------------------------------------------------------ hand props
 
+def clippers(k):
+    k.box((.5, .42, 1.15), (0, 0, .575), "#22273e", bevel=.12)
+    k.box((.39, .08, .8), (0, .205, .65), "#16b9b1", bevel=.03)
+    k.box((.16, .07, .23), (0, .252, .78), "#fff5e4")
+    k.box((.62, .47, .17), (0, 0, 1.21), "#adc3d3")
+    for j in range(-3, 4):
+        k.box((.055, .25, .17), (.089*j, .082, 1.365), "#32394b", bevel=.01)
+
+
 def controller(k):
     k.box((1.1, 0.55, 0.32), (0, 0, 0.16), "#2b2f3a", bevel=0.12)
     for sx in (-1, 1):
@@ -387,6 +396,11 @@ def cereal_bowl(k):
     k.box((0.12, 1.1, 0.06), (0.35, 0.2, 0.62), "#d1d5db", rot=(20, 0, 30), rough=0.25, bevel=0.02)  # spoon
 
 
+def hat(k):
+    k.cyl(0.85, 0.12, (0, 0, 0.06), "#e11d48", sides=24, bevel=0.02)   # brim
+    k.cyl(0.55, 0.55, (0, 0, 0.35), "#e11d48", r2=0.85, sides=24, bevel=0.04)  # dome
+
+
 def wedding_arch(k):
     for x in (-3.4, 3.4):
         k.box((0.4, 0.4, 6.0), (x, 0, 3.0), "#f8fafc", bevel=0.08)
@@ -607,9 +621,9 @@ def finish_ribbon(k):
 
 
 BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name in (
-    "controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
+    "clippers controller mug knife soda toothbrush ticket remote remote_floor cookie pizza_slice homework homework_desk lamp "
     "lamp_broken mud cookie_jar plates_broken plate_stack tray pizza_box nest night_light console skateboard bike "
-    "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl wedding_arch "
+    "swing_set bleachers stairs marker pool_noodle oven_mitt mailbag microphone soccer_ball cereal_bowl hat wedding_arch "
     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
     "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon").split()}
 

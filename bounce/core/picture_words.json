@@ -270,12 +270,23 @@
   },
   {
    "words": [
-    "mirror"
+    "mirror", "mirrors"
    ],
    "need": [
-    "set:bedroom",
     "prop:mirror"
    ]
+  },
+  {
+   "words": ["bald", "hairless"],
+   "need": ["verb:bald"]
+  },
+  {
+   "words": ["clippers"],
+   "need": ["model:clippers", "held:clippers"]
+  },
+  {
+   "words": ["hat", "hats"],
+   "need": ["model:hat", "held:hat"]
   },
   {
    "words": [
@@ -892,6 +903,17 @@
     "prop:shelf_photo",
     "held:camera"
    ]
+  },
+  {
+   "words": [
+    "mouse",
+    "mice"
+   ],
+   "need": ["creature:mouse"]
+  },
+  {
+   "words": ["cat", "cats", "kitten", "kittens"],
+   "need": ["creature:cat"]
   },
   {
    "words": [

@@ -1,0 +1,30 @@
+# Series-wide thresholds (single source of truth). No magic numbers in code.
+# YAML is read with a tiny built-in parser in qa/check_video.py (no PyYAML dependency);
+# keep this file simple: key: value lines only.
+width: 1080
+height: 1920
+fps: 30
+preview_width: 540
+preview_height: 960
+preview_fps: 24
+min_video_bitrate_kbps: 8000
+audio_bitrate_kbps: 192
+duration_min_s: 15
+duration_max_s: 65
+target_lufs: -14
+lufs_tolerance: 1.0
+true_peak_db: -1.0
+loudness_range_min_lu: 5.0
+silence_below_db: -50
+silence_max_s: 0.3
+caption_top_clear_pct: 14
+caption_bottom_clear_pct: 35
+caption_side_clear_pct: 6
+caption_center_min_pct: 55
+caption_center_max_pct: 62
+caption_cap_height_min_pct: 4.0
+caption_cap_height_max_pct: 5.0
+max_shot_seconds: 2.2
+sky_blue_max_pct: 35
+sync_tolerance_ms: 80
+loop_min_hold_s: 1.0

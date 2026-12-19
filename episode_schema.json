@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InThisTown episode spec (single source of truth)",
+  "type": "object",
+  "required": ["id", "title", "rule", "duration_target_s", "loop", "beats"],
+  "properties": {
+    "id": {"type": "string"},
+    "title": {"type": "string"},
+    "rule": {"type": "string"},
+    "duration_target_s": {"type": "number"},
+    "loop": {"type": "boolean"},
+    "end_card_text": {"type": "string"},
+    "beats": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "speaker", "vo_text", "delivery", "shot_type", "subjects", "action", "location"],
+        "properties": {
+          "id": {"type": "integer"},
+          "speaker": {"type": "string"},
+          "vo_text": {"type": "string"},
+          "delivery": {"enum": ["normal", "shout", "whisper"]},
+          "shot_type": {"enum": ["wide", "medium", "closeup", "crash_zoom", "cutaway"]},
+          "subjects": {"type": "array", "items": {"type": "string"}},
+          "action": {"type": "string"},
+          "location": {"type": "string"},
+          "cause": {"type": "string"},
+          "effect": {"type": "string"},
+          "trigger_word": {"type": ["string", "null"]},
+          "sfx": {"type": "array", "items": {"type": "string"}},
+          "caption_emphasis": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

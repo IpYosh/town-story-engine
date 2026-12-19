@@ -3,6 +3,7 @@
     python setup_check.py           look only, change nothing
     python setup_check.py --fix     also install what is missing (Python packages, FFmpeg, Blender)
     python setup_check.py --kokoro  also set up the free offline voice (Kokoro, ~340 MB download)
+    python setup_check.py --chatterbox  also set up Chatterbox Turbo (free offline voice, ~1-2 GB first use)
 
 Every line says OK, or what is wrong and exactly what to do about it.
 """
@@ -138,7 +139,7 @@ def check_blender(fix):
     ok("Blender %s" % ver)
 
 
-def check_voice(kokoro):
+def check_voice(kokoro, chatterbox=False):
     import settings
     cfg = settings.load()["voice"]
     p = cfg.get("provider", "edge")
@@ -150,6 +151,8 @@ def check_voice(kokoro):
                 "Put ELEVENLABS_API_KEY=... in keys.env, or set \"provider\": \"edge\" in settings.json (free).")
     elif p == "kokoro":
         kokoro = True
+    elif p == "chatterbox":
+        chatterbox = True
     else:
         ok("Voice: free Microsoft voice (%s)" % cfg.get("edge_voice"))
     if kokoro:
@@ -164,6 +167,15 @@ def check_voice(kokoro):
         else:
             bad("Offline voice (Kokoro) would not install on this Python",
                 "Use the free Microsoft voice instead (the default), or install Python 3.12.")
+    if chatterbox:
+        if not _importable("chatterbox.tts_turbo"):
+            run([sys.executable, "-m", "pip", "install", "chatterbox-tts"])
+            importlib.invalidate_caches()
+        if _importable("chatterbox.tts_turbo"):
+            ok("Chatterbox Turbo voice ready (free, runs on this computer; first use downloads ~1-2 GB)")
+        else:
+            bad("Chatterbox Turbo would not install on this Python",
+                "Use the free Microsoft voice instead (the default), or install Python 3.12 and run: python setup_check.py --chatterbox")
 
 
 def check_extras():
@@ -191,6 +203,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fix", action="store_true")
     ap.add_argument("--kokoro", action="store_true")
+    ap.add_argument("--chatterbox", action="store_true")
     a = ap.parse_args()
     print("\nChecking your computer for the Town Story Engine...\n")
     make_personal_files()
@@ -199,7 +212,7 @@ def main():
     check_ffmpeg(a.fix)
     check_blender(a.fix)
     if not any("package" in p for p in problems):
-        check_voice(a.kokoro)
+        check_voice(a.kokoro, a.chatterbox)
     check_extras()
     print()
     if problems:

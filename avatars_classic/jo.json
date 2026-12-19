@@ -1,0 +1,19 @@
+{
+  "name": "jo",
+  "role": "Bell Park student",
+  "height": 0.9,
+  "body_colors": {
+    "head": "#E0AC86",
+    "torso": "#E0AC86",
+    "left_arm": "#E0AC86",
+    "right_arm": "#E0AC86",
+    "left_leg": "#E0AC86",
+    "right_leg": "#E0AC86"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    71242032892085
+  ],
+  "shirt": "assets/generated/bell_park/jo.png",
+  "pants": 6432414011
+}

@@ -1,0 +1,19 @@
+{
+  "name": "jay",
+  "role": "Bell Park student",
+  "height": 0.89,
+  "body_colors": {
+    "head": "#A0704B",
+    "torso": "#A0704B",
+    "left_arm": "#A0704B",
+    "right_arm": "#A0704B",
+    "left_leg": "#A0704B",
+    "right_leg": "#A0704B"
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    119537025570923
+  ],
+  "shirt": "assets/generated/bell_park/jay.png",
+  "pants": 7718540287
+}
